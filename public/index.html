@@ -15,8 +15,8 @@
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'none';
   script-src 'self';
-  style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
-  font-src https://fonts.gstatic.com;
+  style-src 'self' 'unsafe-inline';
+  font-src 'self';
   img-src 'self' https: data:;
   media-src 'self' https: blob:;
   connect-src 'self' https:;
@@ -39,9 +39,7 @@
 <!-- Declares the page as already-dark, so browsers and extensions that offer to
      darken pages can detect there is nothing to do. -->
 <meta name="color-scheme" content="dark">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link href="./fonts/fonts.css" rel="stylesheet">
 <style>
 :root {
   /* Without this, Chromium and Edge apply auto-dark-mode on top of an already
@@ -298,6 +296,9 @@ select, button, input[type="text"] {
 /* One button shape everywhere. Pills came in with the card actions; leaving the
    chrome and dialogs rectangular is what made them look unrefreshed. */
 button { border-radius: 999px; }
+
+/* The browser default measures 4.30:1 on --ink and less on --panel. */
+::placeholder { color: var(--faint); opacity: 1; }
 
 select { cursor: pointer; }
 select:hover { border-color: var(--faint); }
@@ -685,7 +686,8 @@ main {
   justify-content: center;
   gap: 8px;
   width: 100%;
-  background: color-mix(in srgb, var(--ink) 55%, transparent);
+  /* The blur keeps a picture's brightness, so this has to hold 4.5:1 over white. */
+  background: color-mix(in srgb, var(--ink) 62%, transparent);
   border: 1px solid var(--control-line);
   border-radius: 8px;
   color: var(--text);
@@ -696,7 +698,7 @@ main {
   font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--dim);
+  color: var(--text);
 }
 .veil-action { font-family: var(--sans); font-weight: 500; font-size: 14px; }
 
@@ -1179,6 +1181,7 @@ button.author-row {
 button.author-row:hover { background: var(--raised); }
 .author-handle { font-size: 12.5px; color: var(--text); }
 .author-meta { font-size: 11px; color: var(--faint); }
+button.author-row:hover .author-meta { color: var(--dim); }
 
 /* Stands in for the normal controls row while browsing the kept list or an
    account's likes — same width and position as the pages of finds it replaces,
@@ -1205,6 +1208,21 @@ button.author-row:hover { background: var(--raised); }
 
 .danger { color: #ff8a6a; border-color: color-mix(in srgb, #ff8a6a 40%, transparent); }
 .danger:hover:not(:disabled) { color: #ffa48a; }
+
+.setup .fine a, .sheet a, .foot a { color: var(--dim); }
+.setup .fine a:hover, .sheet a:hover, .foot a:hover { color: var(--text); }
+
+.foot {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 18px 24px 32px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--faint);
+}
+.foot nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.foot nav a { padding: 3px 0; }
+.foot p { margin: 6px 0 0; }
 
 /* The tagline is the first thing to go when width gets tight. */
 @media (max-width: 900px) {
@@ -1325,7 +1343,7 @@ button.author-row:hover { background: var(--raised); }
       <h1><button class="wordmark" id="to-top" aria-label="Altostrata — back to top" title="Back to top"><svg class="mark" viewBox="0 0 63.5 52" aria-hidden="true"><rect x="0" y="0" width="62" height="7" rx="3.5" fill="#f7f7f8" opacity=".95"/><rect x="0" y="15" width="48" height="7" rx="3.5" fill="#f7f7f8" opacity=".58"/><rect x="0" y="30" width="62" height="7" rx="3.5" fill="#f7f7f8" opacity=".34"/><rect x="0" y="45" width="40" height="7" rx="3.5" fill="#f7f7f8" opacity=".2"/><circle cx="55" cy="33.5" r="8.5" fill="#ffb224"/></svg><span class="word">Altostrata<span>.</span></span></button></h1>
       <div class="tagline" id="tagline">Media posts from your follows, dug up at random</div>
       <div class="controls-row controls-row-1" id="controls-row-1" hidden>
-        <button class="dig" id="dig">Dig</button>
+        <button class="dig" id="dig" aria-label="Dig">Dig</button>
       </div>
     </div>
     <div class="controls-row controls-row-2" id="controls-row-2" hidden>
@@ -1443,13 +1461,14 @@ button.author-row:hover { background: var(--raised); }
     </form>
     <p class="error" id="setup-error" role="alert" hidden></p>
     <p class="fine">
-      <b>Everything stays in this browser.</b> There is no account, no password and no
-      server &mdash; the index is built from public AT Protocol records and stored locally
-      in IndexedDB. Nothing about what you have liked ever leaves your machine.
+      <b>Your index stays in this browser.</b> Altostrata has no server of its own and
+      needs no password. Your handle is sent to Bluesky to look up public records, and
+      those requests go straight from your browser to Bluesky and the servers that host
+      each account. See the <a href="./policies.html#privacy">privacy policy</a>.
     </p>
     <p class="fine">
       Not ready to commit? <button class="ghost" id="try-demo" type="button">Try it with @bsky.app</button>
-      &mdash; 11 follows, done in about twenty seconds &mdash; or
+      &mdash; a short follow list, so finds appear quickly &mdash; or
       <button class="ghost" id="import-first" type="button">import an index</button> you already exported.
     </p>
   </section>
@@ -1478,8 +1497,21 @@ button.author-row:hover { background: var(--raised); }
        focus to <body> with no way to tell a new page had loaded. -->
   <div id="results" tabindex="-1"></div>
   <div class="note" id="note" role="status" aria-live="polite" aria-atomic="true"></div>
-  <button class="dig dig-end" id="dig-bottom" hidden title="Dig">Dig</button>
+  <button class="dig dig-end" id="dig-bottom" hidden aria-label="Dig" title="Dig">Dig</button>
 </main>
+
+<footer class="foot">
+  <nav aria-label="Policies">
+    <a href="./policies.html#privacy">Privacy</a>
+    <a href="./policies.html#cookies">Cookies</a>
+    <a href="./policies.html#terms">Terms</a>
+    <a href="./policies.html#refunds">Refunds</a>
+    <a href="https://github.com/Spibane/Altostrata">Source</a>
+    <a href="./licenses.txt">Licences</a>
+  </nav>
+  <p>Artwork belongs to the people who posted it, so ask them before reusing a download.
+    Altostrata is an independent project, not affiliated with Bluesky.</p>
+</footer>
 
 <dialog id="settings" aria-labelledby="settings-title">
   <div class="sheet">
@@ -1548,7 +1580,9 @@ button.author-row:hover { background: var(--raised); }
     </div>
     <p class="caption">
       A JSON copy of the index, for moving between browsers or guarding against
-      Safari clearing storage after a week of not visiting.
+      Safari clearing storage after a week of not visiting. It lists what you have liked
+      and bookmarked, so keep it private. Starred and seen posts are not in the file, and
+      importing clears the ones held here.
     </p>
 
     <div class="row">
@@ -1565,7 +1599,8 @@ button.author-row:hover { background: var(--raised); }
       Liking, reposting and bookmarking need your permission. Altostrata sends you to
       Bluesky to approve it &mdash; <b>your password is never typed into this page</b>,
       and the access it gets can be revoked from your Bluesky settings at any time.
-      Reading and downloading work without signing in.
+      It asks only for those actions, and to read posts and your bookmarks so it knows
+      what you have already acted on. Reading and downloading work without signing in. See the <a href="./policies.html#privacy">privacy policy</a>.
     </p>
     <form id="auth-form">
       <label class="visually-hidden" for="auth-handle">Your Bluesky handle</label>
