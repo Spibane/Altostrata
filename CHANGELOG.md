@@ -1,5 +1,30 @@
 # Changelog
 
+### v2.10.0 - 2026-12-25
+
+- **Added a policies page** covering privacy, cookies and storage, terms and
+  refunds, linked from a new footer. It loads no scripts, fonts or third-party
+  resources
+- Corrected copy that claimed more than the app does: requests do leave the
+  browser, the `@bsky.app` demo no longer promises a follow count or a finish
+  time, and Export says that it leaves out kept and seen posts
+- **Held back posts from signed-in-only accounts.** People can ask Bluesky to
+  show them only to signed-in visitors, and Altostrata ignored that. Their posts
+  are now left out while signed out, and return after signing in
+- **Asked for confirmation of being 18 or older** before revealing adult or
+  graphic posts or turning the blur off
+- **Served fonts from this site** instead of Google Fonts, so opening the page no
+  longer sends visitors' IP addresses to Google
+- Added the licence notices for bundled libraries and fonts, regenerated on every
+  build
+- Fixed blurred posts being reachable by keyboard before pressing Show
+- Fixed artists' alt text never reaching screen readers on image links, because
+  the link's own label replaced it
+- Fixed low contrast on input placeholders, on the cover over sensitive posts
+  when the picture behind is bright, and on account details under the pointer
+- Gave the per-image download buttons and the busy Dig button names that say
+  what they do
+
 ### v2.9.1 - 2026-10-28
 
 - **Signing in asks for only what Altostrata uses.** The OAuth scope drops

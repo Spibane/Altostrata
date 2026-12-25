@@ -374,11 +374,31 @@ const LABEL_NAMES: Record<string, string> = {
   gore: "Graphic violence",
 };
 
+const ADULT_LABELS = new Set(Object.values(LABEL_NAMES));
+
+/** Set on an account whose owner asked for it to be shown only to signed-in people. */
+const SIGNED_IN_ONLY = "!no-unauthenticated";
+
+function hiddenFromSignedOut(post: PostView): boolean {
+  return (
+    !isSignedIn() &&
+    (post.author.labels ?? []).some((label) => !label.neg && label.val === SIGNED_IN_ONLY)
+  );
+}
+
+function withheldNote(count: number): string {
+  return (
+    `<strong>${count.toLocaleString()} post${count === 1 ? " was" : "s were"} held back.</strong> ` +
+    `Some people ask to be shown only to signed-in visitors. Sign in to see their posts.`
+  );
+}
+
 function labelNames(post: PostView): string[] {
   const all: Label[] = [...(post.labels ?? []), ...(post.author.labels ?? [])];
   const seen = new Set<string>();
   for (const label of all) {
-    if (label.neg) continue;
+    // Who may see the post, not what is in it. See `hiddenFromSignedOut`.
+    if (label.neg || label.val === SIGNED_IN_ONLY) continue;
     seen.add(LABEL_NAMES[label.val] ?? label.val);
   }
   return [...seen];
@@ -388,8 +408,21 @@ export type LabelPolicy = "blur" | "show" | "hide";
 
 let labelPolicy: LabelPolicy = "blur";
 
+/** Whether this browser's user has said they are 18 or older. */
+let adultConfirmed = false;
+
+function confirmAdult(): boolean {
+  if (adultConfirmed) return true;
+  adultConfirmed = window.confirm(
+    "This may show adult or graphic content.\n\n" +
+      "Continue only if you are 18 or older and may legally view it where you live.",
+  );
+  if (adultConfirmed) void setMeta("adult_confirmed", "1");
+  return adultConfirmed;
+}
+
 function applyLabelPolicy(policy: string | undefined): void {
-  labelPolicy = policy === "show" || policy === "hide" ? policy : "blur";
+  labelPolicy = policy === "hide" || (policy === "show" && adultConfirmed) ? policy : "blur";
 }
 
 function singleTextLang(langs: string[] | undefined): string | null {
@@ -535,7 +568,9 @@ function mediaHtml(card: Card): string {
       const grab =
         image.original !== null
           ? `<button class="grab" data-uri="${escapeHtml(card.uri)}" data-index="${i}"
-             title="Download the original file">${ICONS.download}<span class="label">${
+             title="Download the original file">${ICONS.download}<span class="visually-hidden">Download${
+               shown.length > 1 ? ` image ${i + 1},` : ""
+             } </span><span class="label">${
                card.isVideo ? "Video" : "Original"
              }</span></button>`
           : "";
@@ -561,8 +596,9 @@ function mediaHtml(card: Card): string {
       // none — inventing "Untitled image" both fed a screen reader a claim
       // that isn't true and became the link's whole accessible name, so every
       // alt-less image on a page produced an identically-named link. The link's
-      // own purpose is named directly instead; the image's alt, honest and
-      // possibly empty, no longer has to carry double duty.
+      // own purpose is named directly instead, with the author's alt appended:
+      // an aria-label replaces everything inside the link, so leaving the alt out
+      // of it meant no screen reader ever announced it.
       //
       // A single-image post's tile has no crop (multi-image tiles already force
       // a square via CSS), so with no reserved height it collapsed to nothing
@@ -571,23 +607,29 @@ function mediaHtml(card: Card): string {
       // sat unused for anything but video.
       const singleRatio =
         shown.length === 1 && image.aspectRatio ? ` style="aspect-ratio:${image.aspectRatio.toFixed(4)}"` : "";
+      const position = card.images.length > 1 ? `, image ${i + 1} of ${card.images.length}` : "";
+      const linkName = `View larger${position}: ${image.alt || "no description provided"}`;
       return `<figure${singleRatio}>
         <a href="${escapeHtml(safeUrl(image.full))}" target="_blank" rel="noreferrer"
-           aria-label="View larger" data-zoom="${escapeHtml(card.uri)}" data-index="${i}">
+           aria-label="${escapeHtml(linkName)}" data-zoom="${escapeHtml(card.uri)}" data-index="${i}">
           <img src="${escapeHtml(safeUrl(image.thumb))}" alt="${escapeHtml(image.alt)}" loading="lazy">
         </a>${grab}
       </figure>`;
     })
     .join("");
-  const media = `<div class="media n${shown.length}">${items}</div>`;
+  const veiled = card.labels.length > 0 && labelPolicy === "blur";
+  // `inert`, because the blur alone left the links under it open to the keyboard.
+  const media = `<div class="media n${shown.length}"${veiled ? " inert" : ""}>${items}</div>`;
 
-  if (card.labels.length === 0 || labelPolicy !== "blur") return media;
+  if (!veiled) return media;
   // A label without a reveal makes labelled content a mystery rather than a
   // choice; blurring it in place, with the label's own name on the cover,
   // keeps that choice on this page instead of routing it through Bluesky.
   return `<div class="veiled" data-veiled="1">
     ${media}
-    <button class="veil-reveal" type="button" data-reveal="${escapeHtml(card.uri)}">
+    <button class="veil-reveal" type="button" data-reveal="${escapeHtml(card.uri)}"${
+      card.labels.some((label) => ADULT_LABELS.has(label)) ? " data-adult" : ""
+    }>
       <span class="veil-label">${escapeHtml(card.labels.join(", "))}</span>
       <span class="veil-action">Show</span>
     </button>
@@ -857,9 +899,15 @@ async function dig(afterMessageHtml?: string): Promise<void> {
     // Marking these seen alongside the rendered ones stops each from silently
     // consuming a slot in every future page forever.
     const unrenderable: string[] = [];
+    // Not marked seen, so signing in brings these back.
+    let withheld = 0;
     for (const post of hydrated) {
       const row = byUri.get(post.uri);
       if (!row) continue;
+      if (hiddenFromSignedOut(post)) {
+        withheld += 1;
+        continue;
+      }
       const card = toCard(post, row, kept.has(post.uri));
       if (card.images.length === 0) unrenderable.push(post.uri);
       // "Hide" removes a labelled post from the page entirely rather than
@@ -876,7 +924,7 @@ async function dig(afterMessageHtml?: string): Promise<void> {
           console.warn("Could not record seen state", err);
         });
       }
-      await showEmptyNote(superseded);
+      await showEmptyNote(superseded, withheld);
       return;
     }
 
@@ -893,7 +941,9 @@ async function dig(afterMessageHtml?: string): Promise<void> {
     markShown([...cards.map((card) => card.uri), ...unrenderable]).catch((err: unknown) => {
       console.warn("Could not record seen state", err);
     });
-    if (afterMessageHtml) ui.note.innerHTML = afterMessageHtml;
+    ui.note.innerHTML = [afterMessageHtml, withheld > 0 ? withheldNote(withheld) : ""]
+      .filter(Boolean)
+      .join(" ");
     scrollToTop();
   } catch (err) {
     if (superseded()) return;
@@ -919,7 +969,7 @@ async function dig(afterMessageHtml?: string): Promise<void> {
  * surface", and revoking the object URL of a video the newer page had started
  * playing.
  */
-async function showEmptyNote(superseded: () => boolean): Promise<void> {
+async function showEmptyNote(superseded: () => boolean, withheld = 0): Promise<void> {
   const s = await stats();
   if (superseded()) return;
   // Cards are going away, so their state and any object URLs go with them.
@@ -931,6 +981,10 @@ async function showEmptyNote(superseded: () => boolean): Promise<void> {
   ui.results.innerHTML = "";
   if (s.posts === 0) {
     ui.note.innerHTML = `<strong>Nothing indexed yet.</strong> The crawl has not found any media posts.`;
+    return;
+  }
+  if (withheld > 0) {
+    ui.note.innerHTML = withheldNote(withheld);
     return;
   }
   const filterHint = digFilter
@@ -1224,7 +1278,7 @@ function renderViewer(): void {
   if (!image) return;
 
   ui.lbImg.src = safeUrl(image.full);
-  ui.lbImg.alt = image.alt || "";
+  ui.lbImg.alt = image.alt || "No description provided";
   ui.lbCaption.textContent = image.alt || "";
 
   const total = viewing.images.length;
@@ -1255,7 +1309,7 @@ function stepViewer(delta: number): void {
 ui.lbPrev.innerHTML = ICONS.prev;
 ui.lbNext.innerHTML = ICONS.next;
 ui.lbClose.innerHTML = ICONS.close;
-ui.lbDownload.innerHTML = `${ICONS.download}<span class="label">Original</span>`;
+ui.lbDownload.innerHTML = `${ICONS.download}<span class="visually-hidden">Download </span><span class="label">Original</span>`;
 
 /**
  * Dropping the src releases the decoded full-size bitmap, the largest thing this
@@ -1412,7 +1466,13 @@ function handleCardClick(event: MouseEvent): void {
   }
   const reveal = node.closest<HTMLButtonElement>("button[data-reveal]");
   if (reveal) {
-    reveal.closest<HTMLElement>(".veiled")?.setAttribute("data-revealed", "1");
+    if (reveal.dataset.adult !== undefined && !confirmAdult()) return;
+    const veil = reveal.closest<HTMLElement>(".veiled");
+    const media = veil?.querySelector<HTMLElement>(".media");
+    veil?.setAttribute("data-revealed", "1");
+    media?.removeAttribute("inert");
+    // The cover just left the page with focus on it.
+    media?.querySelector<HTMLElement>("a, button")?.focus();
     return;
   }
   const play = node.closest<HTMLButtonElement>("button.play");
@@ -1704,7 +1764,7 @@ ui.setupForm.addEventListener("submit", (event) => {
 });
 
 // A fast, real end-to-end run costs one tap instead of trusting a twelve-minute
-// promise cold — bsky.app follows 11 accounts and finishes in well under 20s.
+// promise cold. No count or time is promised in the copy: that follow list grows.
 ui.tryDemo.addEventListener("click", () => {
   setFieldError(ui.handle, ui.setupError, null);
   void startFresh("bsky.app");
@@ -1849,7 +1909,9 @@ async function showKeptPage(): Promise<void> {
     videos.clear();
     galleries.clear();
     releaseObjectUrls();
-    const cards = hydrated
+    const visible = hydrated.filter((post) => !hiddenFromSignedOut(post));
+    const withheld = hydrated.length - visible.length;
+    const cards = visible
       .map((post) => {
         const row = byUri.get(post.uri);
         return row ? toCard(post, row, true) : null;
@@ -1860,7 +1922,10 @@ async function showKeptPage(): Promise<void> {
     ui.results.innerHTML =
       cards.length > 0
         ? cards.map(cardHtml).join("")
-        : `<p class="note">Nothing kept could be loaded — it may have been deleted upstream.</p>`;
+        : withheld > 0
+          ? ""
+          : `<p class="note">Nothing kept could be loaded — it may have been deleted upstream.</p>`;
+    if (withheld > 0) ui.note.innerHTML = withheldNote(withheld);
     ui.results.focus();
     scrollToTop();
   } catch (err) {
@@ -1903,7 +1968,7 @@ interface LikesView {
   cursor?: string;
   /** Already rendered, so a repeat press cannot draw the same card twice. */
   shown: Set<string>;
-  /** Liked posts with nothing to draw — no media, deleted, or hidden by label. */
+  /** Liked posts not drawn — no media, deleted, hidden by label, or held back from signed-out visitors. */
   skipped: number;
   exhausted: boolean;
 }
@@ -2009,7 +2074,7 @@ async function showLikesPage(target?: { did: string; handle: string }): Promise<
         const createdAt = post.record?.createdAt;
         // Every date on the card comes from this one field, and there is no
         // indexed row to fall back on for a post the crawl never saw.
-        if (!createdAt) {
+        if (!createdAt || hiddenFromSignedOut(post)) {
           view.skipped += 1;
           continue;
         }
@@ -2046,7 +2111,7 @@ async function showLikesPage(target?: { did: string; handle: string }): Promise<
       ui.note.innerHTML =
         `<strong>Nothing with media in @${escapeHtml(view.handle)}'s likes.</strong> ` +
         (view.exhausted
-          ? `Their likes are all text posts, or point at posts that have since been deleted.`
+          ? `Their likes are text posts, have been deleted, or can only be shown when you sign in.`
           : `Nothing in the ${view.skipped.toLocaleString()} most recent could be drawn — press More to keep looking.`);
       return;
     }
@@ -2060,7 +2125,7 @@ async function showLikesPage(target?: { did: string; handle: string }): Promise<
     } else if (view.skipped > 0) {
       ui.note.innerHTML =
         `Showing the media posts @${escapeHtml(view.handle)} has liked. ` +
-        `${view.skipped.toLocaleString()} liked post${view.skipped === 1 ? "" : "s"} had no media to draw.`;
+        `${view.skipped.toLocaleString()} liked post${view.skipped === 1 ? "" : "s"} had no media or could not be shown.`;
     }
   } catch (err) {
     if (superseded()) return;
@@ -2174,6 +2239,10 @@ ui.settings.addEventListener("click", (event) => {
 });
 
 ui.labelPolicy.addEventListener("change", () => {
+  if (ui.labelPolicy.value === "show" && !confirmAdult()) {
+    ui.labelPolicy.value = labelPolicy;
+    return;
+  }
   applyLabelPolicy(ui.labelPolicy.value);
   void setMeta("label_policy", labelPolicy);
   void dig();
@@ -2206,6 +2275,9 @@ ui.resetAll.addEventListener("click", async () => {
   const ok = window.confirm("Erase the whole local index? This cannot be undone.");
   if (!ok) return;
   await resetAll();
+  adultConfirmed = false;
+  applyLabelPolicy(undefined);
+  ui.labelPolicy.value = labelPolicy;
   setDigFilter(undefined);
   hidePageBanners();
   ui.settings.close();
@@ -2359,6 +2431,7 @@ let storagePersisted = false;
 async function boot(): Promise<void> {
   storagePersisted = await requestPersistence();
 
+  adultConfirmed = (await getMeta("adult_confirmed")) === "1";
   applyLabelPolicy(await getMeta("label_policy"));
   ui.labelPolicy.value = labelPolicy;
 

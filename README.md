@@ -4,7 +4,7 @@
 
 <div align="center">
 
-[![Version](https://img.shields.io/badge/version-2.9.1-black)]()
+[![Version](https://img.shields.io/badge/version-2.10.0-black)]()
 [![Status](https://img.shields.io/badge/status-Beta-yellow)]()
 [![Changelog](https://img.shields.io/badge/changelog-blue)](./CHANGELOG.md)
 
@@ -71,9 +71,11 @@ come back DPoP-bound to a non-extractable key held in this browser:
 
 Four design consequences worth knowing:
 
-- **Nothing about you ever leaves your machine.** The index, your like
-  exclusions, and which posts you have already seen exist only in this browser.
-  Because there is no backend, there is no place for that data to be collected.
+- **Your index never leaves your browser unless you export it.** The index, your
+  like exclusions, and which posts you have already seen are not sent anywhere.
+  Requests for public records and media do go from your browser to Bluesky and
+  each account's host. The
+  [policies page](./public/policies.html) lists every party involved.
 - **Each visitor crawls from their own IP**, so rate-limit budget is per-person
   rather than shared, and hosting costs nothing beyond static files.
 - **The backfill is the expensive part.** The firehose only carries new posts, so
@@ -113,6 +115,11 @@ Four design consequences worth knowing:
   and a tap to reveal — configurable in the Index panel to always show or hide
   labelled posts entirely instead. The crawl is anonymous, so this can't see
   your own mutes and blocks.
+- **Asks before showing adult content.** The first reveal of an adult or graphic
+  label, or switching to "Show always", asks for confirmation that you are 18 or
+  older. This is a self-declaration, not an age check.
+- **Respects signed-in-only accounts.** Posts by people who asked Bluesky to hide
+  them from signed-out visitors are held back until you sign in.
 - **Replies and quote posts are marked**, rather than rendering identically to
   a standalone post — which on an art feed can otherwise be genuinely
   misleading (a reply pulled out of its thread, or a quote missing what it's
@@ -144,8 +151,9 @@ Four design consequences worth knowing:
   account's *indexed* history, marked at real month and year boundaries — a
   post near the bottom of the rail is close to the oldest thing Altostrata has
   found for that person.
-- **Export and import.** The whole index round-trips through a JSON file, for
-  moving between browsers or surviving storage eviction.
+- **Export and import.** The index round-trips through a JSON file, for moving
+  between browsers or surviving storage eviction. Kept and seen posts are not
+  included, and importing clears the ones already held.
 - **Self-healing index.** Posts the AppView no longer returns are deleted
   locally on the next dig that touches them.
 - **Throttled and retried.** Requests are serialised with a minimum interval,
@@ -236,7 +244,7 @@ in as-is.
 origin, so a visitor arriving at the new domain finds an empty index, an empty
 kept shelf and no seen state, even though the old URL redirects here. The Index
 panel's **Export** on the old origin and **Import** on the new one is the only
-route across.
+route across, and it carries the index but not kept or seen posts.
 
 ## Development
 
@@ -263,6 +271,9 @@ server-side settings.
 | `src/session.ts` | OAuth sign-in, authenticated XRPC, likes/reposts/bookmarks |
 | `src/app.ts` | UI: setup, digging, cards, settings |
 | `public/index.html` | Page shell and all styling |
+| `public/policies.html` | Privacy, cookie, terms and refund policies. Update it when storage or outbound requests change |
+| `public/fonts/` | Self-hosted fonts and their licences |
+| `public/licenses.txt` | Third-party notices, written by `tools/make-licenses.mjs` on each build |
 | `public/client-metadata.json` | OAuth client identity; must match the deployed URL |
 | `public/apple-touch-icon.png` | 180px icon for iOS; `npm run icon` regenerates it |
 | `tools/make-icon.mjs` | Rasterises the mark to PNG, with no image library |
