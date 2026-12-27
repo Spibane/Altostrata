@@ -43,10 +43,10 @@ function pickSource(node: EmbedView): EmbedView {
 }
 
 /**
- * True for a quote post — `record` (a bare quote) or `recordWithMedia` (media
+ * True for a quote post: `record` (a bare quote) or `recordWithMedia` (media
  * plus a quote). `pickSource` already extracts the media half for display;
- * this only answers whether a quoted post exists, so a card can say so rather
- * than silently dropping what the image was a response *to*.
+ * this only answers whether a quoted post exists, so a card can say that the
+ * image was a response to something.
  */
 export function isQuotePost(embed: unknown): boolean {
   const type = (embed as { $type?: string } | undefined)?.$type ?? "";
@@ -57,9 +57,8 @@ export function isQuotePost(embed: unknown): boolean {
  * Media can sit directly on the embed or nested under `media` for
  * recordWithMedia. `$type` carries a `#view` suffix, so every check is by prefix.
  *
- * Selecting the source by shape rather than by type is what broke video: a bare
- * video view has no `images` and no `media`, so a shape test lands on undefined
- * and silently drops the post.
+ * Never select the source by shape. A bare video view has no `images` and no
+ * `media`, so a shape test lands on undefined and drops the post without an error.
  */
 export function extractImages(
   embed: unknown,
@@ -130,9 +129,9 @@ export interface VideoRef {
 }
 
 /**
- * Everything needed to actually play a video post. The thumbnail alone is a poor
- * stand-in — it is a single frame chosen by the server and often unrepresentative
- * of the clip.
+ * Everything needed to play a video post. The thumbnail alone is a poor stand-in,
+ * because it is a single frame chosen by the server and often unrepresentative of
+ * the clip.
  */
 export function extractVideo(embed: unknown): VideoRef | null {
   const node = embed as EmbedView | undefined;
@@ -211,12 +210,11 @@ const EXTENSIONS: Record<string, string> = {
 /**
  * Allowlist only, no fallback: both `blob.type` (the author's PDS chooses what
  * `Content-Type` to answer `getBlob` with) and `ref.mimeType` (a field in the
- * author's own record) are attacker-controlled. The previous fallback —
- * deriving an extension from whatever mime type came back — meant a record
- * declaring `mimeType: "text/html"` saved as a `.html` file, which opens in a
- * browser on double-click. It can't reach this app's own origin or storage
- * from there, but it's still a needless foothold for a string this app doesn't
- * otherwise trust.
+ * author's own record) are attacker-controlled. Deriving an extension from
+ * whatever mime type came back would let a record declaring
+ * `mimeType: "text/html"` save as a `.html` file, which opens in a browser on
+ * double-click. It couldn't reach this app's own origin or storage from there,
+ * but nothing else in this app trusts that string either.
  */
 function extensionFor(mimeType: string): string {
   return EXTENSIONS[mimeType.toLowerCase()] ?? "bin";
@@ -226,7 +224,7 @@ export function rkeyOf(uri: string): string {
   return uri.split("/").pop() ?? "post";
 }
 
-/** `handle_rkey_2.png` — sorts sensibly and keeps the source traceable. */
+/** `handle_rkey_2.png`, which sorts sensibly and keeps the source traceable. */
 export function filenameFor(
   handle: string,
   uri: string,
@@ -235,11 +233,10 @@ export function filenameFor(
   mimeType: string,
 ): string {
   const safeHandle = handle.replace(/[^a-z0-9.-]/gi, "_");
-  // `rkeyOf` was the one unsanitized filename component. No traversal is
-  // actually reachable — `.pop()` already strips path separators, and the
-  // browser's `download` attribute sanitizes the name regardless — but an rkey
-  // is expected to be a plain identifier, so scrubbing it the same way the
-  // handle already is costs nothing.
+  // An rkey is expected to be a plain identifier, so it is scrubbed the same way
+  // as the handle. This is a precaution, since no traversal is reachable:
+  // `.pop()` already strips path separators, and the browser's `download`
+  // attribute sanitizes the name regardless.
   const safeRkey = rkeyOf(uri).replace(/[^a-z0-9.-]/gi, "_");
   const suffix = total > 1 ? `_${index + 1}` : "";
   return `${safeHandle}_${safeRkey}${suffix}.${extensionFor(mimeType)}`;
@@ -271,7 +268,7 @@ export interface DownloadTarget {
 /**
  * Downloads one original file. A same-origin `download` attribute cannot be used
  * against the PDS, so the bytes are fetched and handed to the browser as a blob
- * URL — which is also what lets the filename be set.
+ * URL, which also lets the filename be set.
  */
 export async function downloadOriginal(
   target: DownloadTarget,

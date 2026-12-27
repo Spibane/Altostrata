@@ -1,10 +1,10 @@
 /**
  * Deliberately still "strata" after the rename to Altostrata. This name is
- * invisible to users, and changing it would orphan every index already built —
+ * invisible to users, and changing it would orphan every index already built:
  * the app would open empty while the old database sat there consuming quota.
  * IndexedDB is scoped per origin rather than per path, so on GitHub Pages this
- * is shared with any other project on the same subdomain; it needs to stay
- * distinctive, not current.
+ * is shared with any other project on the same subdomain, and the name needs to
+ * stay distinctive.
  */
 const DB_NAME = "strata";
 const DB_VERSION = 3;
@@ -50,7 +50,7 @@ function openDb(): Promise<IDBDatabase> {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onerror = () => reject(request.error ?? new Error("Could not open IndexedDB"));
     /**
-     * A blocked open never fires `success` *or* `error` — it simply hangs. Without
+     * A blocked open never fires `success` *or* `error`; it hangs. Without
      * this the whole app waits on a promise that can never settle, and because
      * every section starts out `hidden`, the page renders as a bare header with
      * no error and no way to tell why. Blocking happens whenever another tab
@@ -93,16 +93,16 @@ function openDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("seen")) {
         db.createObjectStore("seen", { keyPath: "uri" });
       }
-      // A purely local "hang onto this" shelf, independent of Bluesky auth — the
-      // like/repost/bookmark exclusions above all require signing in, but
-      // CLAUDE.md requires the app stay fully usable signed out.
+      // A purely local shelf, independent of Bluesky auth. Liking, reposting and
+      // bookmarking all require signing in, and the app has to stay fully usable
+      // signed out.
       if (!db.objectStoreNames.contains("kept")) {
         db.createObjectStore("kept", { keyPath: "uri" });
       }
 
       if (db.objectStoreNames.contains("excluded")) {
         // v1 kept one row per uri, so a post could carry only one exclusion
-        // reason — "Include Liked" could wrongly re-admit a post that was
+        // reason, and "Include Liked" could wrongly re-admit a post that was
         // excluded for a like but was *also* bookmarked or reposted. Migrate
         // to a compound [uri, reason] key so every reason a post is excluded
         // for survives independently of the others.
@@ -112,8 +112,8 @@ function openDb(): Promise<IDBDatabase> {
           const oldStore = transaction.objectStore("excluded");
           const getAllRequest = oldStore.getAll();
           // Without this the read failing would leave the version at 2 while the
-          // store kept its v1 keyPath and gained no `by_uri` index — every later
-          // unlike would throw and multi-reason rows would silently collapse.
+          // store kept its v1 keyPath and gained no `by_uri` index. Every later
+          // unlike would throw and multi-reason rows would collapse.
           // Aborting instead rolls the whole upgrade back to v1, data intact.
           getAllRequest.onerror = () => transaction.abort();
           getAllRequest.onsuccess = () => {
@@ -200,17 +200,17 @@ function pairKey(uri: string, reason: string): string {
 /**
  * Memoises the *promise*, not just the result. Two concurrent first-callers
  * would otherwise each build their own Set objects and each assign the
- * module-level vars — the loser then holds references the module no longer
+ * module-level vars. The loser then holds references the module no longer
  * uses, so an exclusion it inserts is written to the database but invisible to
- * `shuffle` until reload. `boot()` fires `syncBookmarks()` alongside `stats()`
- * and the first `dig()`, which is exactly that shape.
+ * `shuffle` until reload. `boot()` would hit this: it fires `syncBookmarks()`
+ * alongside `stats()` and the first `dig()`.
  */
 let setsPromise: Promise<Sets> | undefined;
 
 /**
  * Bumped by every wipe (`resetAll`, `clearExclusions`, `resetSeen`, `importIndex`).
  * A read that started before a wipe must not assign its now-stale Sets over the
- * empty ones the wipe installed — clearing `setsPromise` alone cannot stop an
+ * empty ones the wipe installed. Clearing `setsPromise` alone cannot stop an
  * already-running read from finishing.
  */
 let setsEpoch = 0;
@@ -258,7 +258,7 @@ async function readSets(): Promise<Sets> {
   };
   // A wipe landed while this read was in flight, so its result describes a
   // database state that no longer exists. Hand it back to this caller but leave
-  // the module's Sets — which the wipe just emptied — alone.
+  // the module's Sets, which the wipe just emptied, alone.
   if (epoch !== setsEpoch) return sets;
   excludedSet = sets.excluded;
   excludedPairSet = sets.pairs;
@@ -412,10 +412,10 @@ export async function deletePosts(uris: string[]): Promise<void> {
   if (uris.length === 0) return;
   const { seen, kept } = await loadSets();
   const db = await openDb();
-  // Seen and kept rows go with the posts. Leaving them behind inflated `seen`
-  // against a shrinking `posts`, so the "still unseen" figure drifted further
-  // from the truth every time a deleted post was cleaned up, and an orphaned
-  // kept row pointed at a post that no longer exists to hydrate.
+  // Seen and kept rows go with the posts. Left behind, they would inflate `seen`
+  // against a shrinking `posts`, so the "still unseen" figure would drift every
+  // time a deleted post was cleaned up, and an orphaned kept row would point at a
+  // post that no longer exists to hydrate.
   const { transaction, done } = tx(db, ["posts", "seen", "kept"], "readwrite");
   const store = transaction.objectStore("posts");
   const seenStore = transaction.objectStore("seen");
@@ -460,7 +460,7 @@ export async function insertExclusions(
   return added;
 }
 
-/** Used when a like/repost/bookmark is undone from inside Altostrata, so the post becomes findable again — unless another reason still excludes it. */
+/** Used when a like/repost/bookmark is undone from inside Altostrata, so the post becomes findable again unless another reason still excludes it. */
 export async function removeExclusion(uri: string, reason: string): Promise<void> {
   const { excluded, pairs, liked, nonWaivable } = await loadSets();
   const db = await openDb();
@@ -534,9 +534,9 @@ export async function resetSeen(): Promise<number> {
 // ---------------------------------------------------------------------------
 // Kept posts
 //
-// A purely local "hang onto this" shelf. Unlike likes/reposts/bookmarks it
-// needs no Bluesky account, which is the only way a signed-out visitor can
-// hold onto a find instead of losing it the moment `markShown` fires.
+// A purely local shelf. Unlike likes, reposts and bookmarks it needs no Bluesky
+// account, so it is the only way a signed-out visitor can hold onto a find once
+// `markShown` fires.
 // ---------------------------------------------------------------------------
 
 export async function keepPost(uri: string): Promise<void> {
@@ -565,9 +565,9 @@ export async function keptUris(): Promise<Set<string>> {
 
 /**
  * Enough of a row to draw a card. Kept posts are not always indexed ones: the
- * likes browser surfaces posts by accounts you don't follow, and starring one
- * of those used to drop it from this list entirely — the join against `posts`
- * found nothing and filtered it out, so the star silently did nothing.
+ * likes browser surfaces posts by accounts you don't follow. Joining against
+ * `posts` alone would find nothing for one of those and drop it from this list,
+ * as if the star had done nothing.
  */
 export interface KeptRow {
   uri: string;
@@ -657,7 +657,7 @@ const SCAN_LIMIT = 40_000;
 /**
  * A like exclusion can be waived by "Include Liked"; a repost or bookmark
  * exclusion cannot, even on a post that's also liked. A kept post is never
- * waivable either — it's a deliberate hold, not incidental exclusion state.
+ * waivable either, because keeping it was deliberate.
  * Shared between `shuffle` and `shuffleByAuthor` so the two selection paths
  * can't diverge.
  */
@@ -781,10 +781,10 @@ export async function shuffleByAuthor(
   const db = await openDb();
 
   const matches: PostRow[] = [];
-  // Bounds rows *scanned*, not rows kept, matching `shuffle`. Counting only
-  // matches meant that an author whose posts were all filtered out — the normal
-  // end state, once everything has been seen — walked their entire history on
-  // every dig without the cap ever coming close.
+  // Bounds rows *scanned*, not rows kept, matching `shuffle`. If only matches
+  // counted, an author whose posts were all filtered out (the normal end state,
+  // once everything has been seen) would have their entire history walked on every
+  // dig without the cap ever coming close.
   let scanned = 0;
   await new Promise<void>((resolve, reject) => {
     const index = tx(db, ["posts"], "readonly").transaction.objectStore("posts").index("by_author");
@@ -985,13 +985,13 @@ function asRows(value: unknown, label: string): unknown[][] {
 /**
  * Checked in full *before* anything is written, because importing replaces the
  * whole index. Validating as we went would leave a half-wiped index behind on a
- * malformed file — and an export is exactly what someone reaches for after losing
- * data, so destroying it on a wrong pick is the worst possible failure.
+ * malformed file, and people reach for an export after they have already lost
+ * data.
  */
 function validateIndexFile(file: IndexFile): void {
   if (!file || typeof file !== "object") throw new Error("That file is not an index export");
   if (file.version !== 1) {
-    throw new Error(`Unsupported index version ${String(file.version)} — expected 1`);
+    throw new Error(`Unsupported index version ${String(file.version)} (expected 1)`);
   }
   asRows(file.authors, "authors");
   asRows(file.posts, "posts");
@@ -1051,7 +1051,7 @@ export async function importIndex(
         handle: String(o.handle ?? "unknown"),
         displayName: o.displayName === null ? null : String(o.displayName),
         cursor: o.cursor === null ? null : String(o.cursor),
-        // A NaN here would silently drop the row out of the by_complete index,
+        // A NaN here would drop the row out of the by_complete index,
         // leaving an author that never gets crawled and never reports done.
         complete: toWholeNumber(o.complete, 0),
         lastCrawled: o.lastCrawled === null ? null : String(o.lastCrawled),

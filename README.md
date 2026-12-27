@@ -18,9 +18,9 @@
 
 ## Architecture
 
-One static page. There is no server, no database to host, and no account — the
-whole application is a browser tab that talks directly to the public AT Protocol
-APIs and keeps its index in IndexedDB.
+One static page. The whole application is a browser tab that talks directly to
+the public AT Protocol APIs and keeps its index in IndexedDB. There is no server,
+no database to host, and no account.
 
 ```
                         BROWSER TAB  (there is nothing else)
@@ -56,7 +56,7 @@ public AT Protocol records, read through `public.api.bsky.app` plus
 `plc.directory` for PDS discovery.
 
 **Liking, reposting and bookmarking are opt-in and use OAuth.** No password is
-ever typed into Altostrata — you are sent to Bluesky to approve access, and tokens
+ever typed into Altostrata. You are sent to Bluesky to approve access, and tokens
 come back DPoP-bound to a non-extractable key held in this browser:
 
 ```
@@ -69,7 +69,7 @@ come back DPoP-bound to a non-extractable key held in this browser:
    Bookmark ──────► your PDS ──proxy──► AppView  app.bsky.bookmark.*
 ```
 
-Four design consequences worth knowing:
+What follows from that design:
 
 - **Your index never leaves your browser unless you export it.** The index, your
   like exclusions, and which posts you have already seen are not sent anywhere.
@@ -80,8 +80,8 @@ Four design consequences worth knowing:
   rather than shared, and hosting costs nothing beyond static files.
 - **The backfill is the expensive part.** The firehose only carries new posts, so
   reaching 2022 means paging `getAuthorFeed` backwards through each account one
-  page at a time. Progress is checkpointed per account, so a crawl is resumable
-  and interruptible — close the tab and the next visit picks up where it left off.
+  page at a time. Progress is checkpointed per account, so you can close the tab
+  mid-crawl and the next visit picks up where it left off.
 - **The index stores no content.** `posts` holds only URIs and timestamps. Images,
   text, and counts are hydrated from Bluesky at display time, which keeps the
   index small and means deleted posts disappear on their own.
@@ -99,58 +99,56 @@ Four design consequences worth knowing:
 - **Dig within one account.** Clicking a handle scopes every subsequent Dig to
   just that person until you clear the filter or start a new index. The same
   filter can be reached from the Index panel by searching for an account you
-  haven't stumbled onto yet — it shows each account's post count and indexed
-  date range, and survives a reload instead of reverting to global digging.
+  haven't stumbled onto yet. The search shows each account's post count and
+  indexed date range, and the filter survives a reload.
 - **Browse what an account has liked.** While digging one account, **Their
   likes** walks that person's own `app.bsky.feed.like` records straight from
-  their PDS and renders the media posts among them as ordinary cards — a public
-  read that needs no account of your own, and a way into artwork by people you
-  don't follow yet. **More** keeps walking back through their likes.
+  their PDS and renders the media posts among them as ordinary cards. It is a
+  public read that needs no account of your own, and a way into artwork by people
+  you don't follow yet. **More** keeps walking back through their likes.
 - **A local "kept" shelf.** Every find gets a star, alongside like/repost/
-  bookmark, that holds it on this device and stops it from resurfacing — no
-  sign-in required, so a signed-out visitor still has a way to hang onto
-  something instead of losing it the moment it scrolls past. Viewable as its
-  own full page from the Index panel.
+  bookmark, that holds it on this device and stops it from resurfacing. No
+  sign-in is required, so a signed-out visitor can hang onto something too.
+  Viewable as its own full page from the Index panel.
 - **Moderation labels blur in place**, with the label's own name on the cover
-  and a tap to reveal — configurable in the Index panel to always show or hide
-  labelled posts entirely instead. The crawl is anonymous, so this can't see
+  and a tap to reveal. The Index panel can switch this to always showing labelled
+  posts, or to hiding them entirely. The crawl is anonymous, so this can't see
   your own mutes and blocks.
 - **Asks before showing adult content.** The first reveal of an adult or graphic
   label, or switching to "Show always", asks for confirmation that you are 18 or
   older. This is a self-declaration, not an age check.
 - **Respects signed-in-only accounts.** Posts by people who asked Bluesky to hide
   them from signed-out visitors are held back until you sign in.
-- **Replies and quote posts are marked**, rather than rendering identically to
-  a standalone post — which on an art feed can otherwise be genuinely
-  misleading (a reply pulled out of its thread, or a quote missing what it's
-  quoting).
-- **Original-quality downloads.** The Download button pulls the actual file the
-  artist uploaded via `com.atproto.sync.getBlob` — not the CDN's re-encoded
-  JPEG. Transparent PNGs stay transparent and video comes down as the source
-  MP4 rather than an HLS playlist.
+- **Replies and quote posts are marked**, because a reply pulled out of its
+  thread, or a quote missing what it's quoting, is misleading when it looks like
+  a standalone post.
+- **Original-quality downloads.** The Download button pulls the file the artist
+  uploaded via `com.atproto.sync.getBlob`, not the CDN's re-encoded JPEG.
+  Transparent PNGs stay transparent and video comes down as the source MP4
+  rather than an HLS playlist.
 - **Mentions, links and hashtags are clickable**, rendered from the post's own
   facets so a shortened link still points at its real target. Only `http` and
   `https` are honoured, since post text comes from strangers.
 - **Images open in an overlay, not a new tab.** Posts with several images are
   cropped to square tiles to keep a page on a grid, so a thumbnail is often not
   the whole picture. Clicking one opens it uncropped in place, with arrow keys to
-  page through the post — without losing the page of finds you were reading.
+  page through the post, and the page of finds you were reading stays put.
   Cmd or middle click still opens the original in a tab.
 - **Video plays inline.** A thumbnail is a server-chosen frame and often says
   nothing about the clip, so video posts get a play button that loads the original
   file. Seeking works, which it does not when streaming from a PDS.
 - **Like, repost and bookmark in place**, via OAuth. Liking from Altostrata also adds
   the post to your exclusions immediately, so it stops resurfacing without
-  waiting for the next like sync — and unliking makes it findable again.
+  waiting for the next like sync. Unliking makes it findable again.
 - **Progressive first run.** A shallow pass surfaces artwork within a couple of
   minutes, then the crawl keeps digging deeper in the background while you browse.
 - **Resettable seen state.** Kept in its own store, so forgetting everything you
   have been shown is instant and leaves the index and exclusions intact.
 - **Per-author caps** so one prolific account can't fill a page.
 - **Depth gauge** on each card showing where the post sits within that
-  account's *indexed* history, marked at real month and year boundaries — a
-  post near the bottom of the rail is close to the oldest thing Altostrata has
-  found for that person.
+  account's *indexed* history, marked at month and year boundaries. A post near
+  the bottom of the rail is close to the oldest thing Altostrata has found for
+  that person.
 - **Export and import.** The index round-trips through a JSON file, for moving
   between browsers or surviving storage eviction. Kept and seen posts are not
   included, and importing clears the ones already held.
@@ -163,8 +161,8 @@ Four design consequences worth knowing:
 
 - **Storage can be evicted.** Safari clears IndexedDB for sites not visited for
   roughly a week. Altostrata calls `navigator.storage.persist()`, which Chrome
-  generally grants and Safari generally does not — the Index panel shows
-  whether protection was granted, and export if you care about the index.
+  generally grants and Safari generally does not. The Index panel shows whether
+  protection was granted. Export the index if you care about it.
 - **Every visitor crawls from scratch.** With no server there is no shared index,
   so nobody benefits from anyone else's crawl.
 - **The tab must stay open while crawling.** Progress is saved continuously, so
@@ -185,9 +183,9 @@ Four design consequences worth knowing:
 
 ## Using it
 
-Type a handle, press **Start digging**, and wait for the first artwork to appear
-— about two minutes for a 600-account follow list. The crawl keeps going in the
-background while you browse.
+Type a handle, press **Start digging**, and wait for the first artwork to appear,
+which takes about two minutes for a 600-account follow list. The crawl keeps
+going in the background while you browse.
 
 | Control | Effect |
 |---|---|
@@ -236,11 +234,11 @@ serves that file. If you are serving from anywhere other than
 changing the domain makes this a different OAuth client: existing sessions stop
 being honoured and everyone signs in again. The `scope` there must also match
 the scope requested in `src/session.ts`, or the authorization server rejects the
-request with `invalid_scope`. Local development needs none of this — a loopback
+request with `invalid_scope`. Local development needs none of this: a loopback
 origin builds its own client identity, so `npm run dev` on `127.0.0.1` can sign
 in as-is.
 
-**Moving domains takes the index with nothing.** IndexedDB is scoped to an
+**Moving domains leaves the index behind.** IndexedDB is scoped to an
 origin, so a visitor arriving at the new domain finds an empty index, an empty
 kept shelf and no seen state, even though the old URL redirects here. The Index
 panel's **Export** on the old origin and **Import** on the new one is the only
@@ -256,8 +254,8 @@ npm run build        # minified bundle into public/app.js
 npm run icon         # regenerate the iOS icon after changing the mark
 ```
 
-There is no `.env` and nothing to configure — the app has no secrets and no
-server-side settings.
+There is no `.env` and nothing to configure, because the app has no secrets and
+no server-side settings.
 
 ## Package Structure
 

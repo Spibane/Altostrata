@@ -9,7 +9,7 @@ const APPVIEW_PROXY = "did:web:api.bsky.app#bsky_appview";
  * Exactly what Altostrata does with an account: create and delete its own likes
  * and reposts, and the four AppView calls below. `transition:generic` would also
  * have let it post, delete posts, follow and edit the profile, none of which it
- * ever does.
+ * does.
  *
  * Every authenticated call needs a scope here, or the PDS refuses it. Must match
  * `scope` in public/client-metadata.json exactly; widening it means a fresh
@@ -44,7 +44,7 @@ function isLoopback(): boolean {
 }
 
 /**
- * A loopback client needs no published document — the client_id *is* the
+ * A loopback client needs no published document: the client_id *is* the
  * metadata, encoded as query parameters. The library's own builder omits `scope`,
  * which makes the server reject anything beyond plain `atproto`, so the id is built here
  * instead. Redirects must use 127.0.0.1 rather than the `localhost` alias.
@@ -286,10 +286,10 @@ export function unrepost(recordUri: string): Promise<void> {
 // ---------------------------------------------------------------------------
 // Bookmarks
 //
-// Bookmarks are not repo records — they live on the AppView so they stay private,
-// which is why they cannot be excluded without signing in. The request shape here
-// is inferred from the lexicon name; the endpoint refuses unauthenticated probes,
-// so it is confirmed to exist but its body has not been verified.
+// Bookmarks are not repo records. They live on the AppView so they stay private,
+// which is why they cannot be excluded without signing in. There is no published
+// schema: `createBookmark` taking `{uri, cid}` was confirmed against the live API,
+// while the `deleteBookmark` body is inferred.
 // ---------------------------------------------------------------------------
 
 export async function bookmark(subject: Subject): Promise<void> {
@@ -317,9 +317,9 @@ export interface BookmarkedSubject {
  * Pages through the signed-in account's existing bookmarks, so ones made
  * before Altostrata could track them (or from another client) can be
  * backfilled into the exclusion store. The response shape is inferred from
- * the lexicon name — like `createBookmark`/`deleteBookmark`, it has not been
- * exercised against the live API, so both `subject` and `item` are accepted
- * as the record's field name until this runs against a real account.
+ * the lexicon name and has not been exercised against the live API, so both
+ * `subject` and `item` are accepted as the record's field name until this runs
+ * against a real account.
  */
 export async function listBookmarks(): Promise<BookmarkedSubject[]> {
   const out: BookmarkedSubject[] = [];

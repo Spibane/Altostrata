@@ -25,8 +25,8 @@ export function sleep(ms: number): Promise<void> {
 
 /**
  * A sleep that gives up early when the signal fires. The retry backoff reaches
- * 8s, so waiting it out blind made Stop look like it had done nothing — the
- * abort was only noticed on the next attempt.
+ * 8s, and waiting it out would make Stop look like it had done nothing until the
+ * next attempt noticed the abort.
  */
 function sleepUnlessAborted(ms: number, signal?: AbortSignal): Promise<void> {
   if (!signal) return sleep(ms);
@@ -53,7 +53,7 @@ export function runThrottled<T>(fn: () => Promise<T>): Promise<T> {
 /**
  * Serialises every outbound call through a single queue with a minimum gap
  * between requests. Concurrency in the crawler is over accounts, not over raw
- * HTTP — this queue is the only place requests actually leave.
+ * HTTP: this queue is the only place requests leave.
  */
 function throttle<T>(fn: () => Promise<T>): Promise<T> {
   const result = chain.then(fn);
@@ -119,9 +119,6 @@ async function request(url: string, signal?: AbortSignal, attempt = 0): Promise<
         : true; // network errors are worth retrying too
     if (!retriable || attempt >= 4) throw err;
 
-    // Honours `Retry-After` when the server sends one — on a 429 that is the
-    // wait the server is actually asking for, and guessing shorter just earns
-    // another 429.
     const backoff = retryAfterMs(err) ?? Math.min(30_000, 1000 * 2 ** attempt);
     console.warn(`retrying in ${Math.round(backoff / 1000)}s (${String(err).slice(0, 120)})`);
     await sleepUnlessAborted(backoff, signal);
@@ -154,8 +151,7 @@ export async function resolveHandle(handle: string, signal?: AbortSignal): Promi
   if (handle.startsWith("did:")) return handle;
   const clean = handle.trim().replace(/^@/, "").toLowerCase();
   if (!clean) throw new Error("Enter a handle first");
-  // Signal threaded through so Stop works during the identity phase too, which
-  // was previously the one stretch of a crawl the button could not interrupt.
+  // Signal threaded through so Stop works during the identity phase too.
   const data = (await getJson(
     query(APPVIEW, "com.atproto.identity.resolveHandle", { handle: clean }),
     signal,
@@ -193,7 +189,7 @@ export async function resolvePds(did: string, signal?: AbortSignal): Promise<str
   }
   // Every author controls their own DID document (trivially for did:web, and
   // for did:plc by signing a new operation), and this value is later used for
-  // every blob fetch and feed page for that author — a scheme other than https
+  // every blob fetch and feed page for that author. A scheme other than https
   // would mean this app makes requests of an attacker's choosing. A
   // self-hosted PDS can legitimately be on any host, so only the scheme is
   // restricted, not the host; http is allowed only for local development.
@@ -305,10 +301,10 @@ export async function listRecordsDescending(
 
 /**
  * One page of a collection, newest-first, for browsing rather than syncing.
- * `listRecordsDescending` walks a whole collection to build the exclusion set —
- * an account with fifty thousand likes makes that the wrong shape for a reader
- * who wants to look at the most recent ones, so this hands back the cursor and
- * lets the caller stop.
+ * `listRecordsDescending` walks a whole collection to build the exclusion set.
+ * For an account with fifty thousand likes that is far more than a reader looking
+ * at the most recent ones needs, so this hands back the cursor and lets the
+ * caller stop.
  */
 export async function listRecordsPage(
   pds: string,
@@ -392,7 +388,7 @@ export interface RecordEmbed {
   media?: RecordEmbed;
 }
 
-/** A moderation label as `getPosts` already returns it — no extra request needed to read these. */
+/** A moderation label as `getPosts` already returns it, so reading these costs no extra request. */
 export interface Label {
   val: string;
   /** True on a label record that revokes an earlier one with the same `val`. */
@@ -411,7 +407,7 @@ export interface PostView {
     facets?: Facet[];
     /** BCP-47 tags the author declared. Used only when there's exactly one, unambiguous. */
     langs?: string[];
-    /** Present when this post is a reply — rendering it exactly like a standalone post can be actively misleading. */
+    /** Present when this post is a reply, which is misleading if it renders like a standalone post. */
     reply?: { parent?: { uri?: string } };
   };
   embed?: unknown;
@@ -460,8 +456,8 @@ export async function getPosts(
 
 /**
  * Fetches an original upload. The CDN only serves re-encoded derivatives, so
- * this is the only route to the file the artist actually posted — including the
- * source MP4 for video, which the view exposes only as an HLS playlist.
+ * this is the only route to the file the artist posted, including the source MP4
+ * for video, which the view exposes only as an HLS playlist.
  */
 export async function fetchBlob(did: string, cid: string, signal?: AbortSignal): Promise<Blob> {
   const pds = await resolvePds(did, signal);

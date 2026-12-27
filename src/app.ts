@@ -163,7 +163,7 @@ interface ActionState {
   likeUri: string | null;
   repostUri: string | null;
   bookmarked: boolean;
-  /** Purely local — no Bluesky account needed, unlike the three above. */
+  /** Purely local: no Bluesky account needed, unlike the three above. */
   kept: boolean;
 }
 
@@ -182,7 +182,7 @@ const galleries = new Map<string, ViewImage[]>();
 
 /** `escapeHtml` and rich-text rendering both live in `richtext.ts`. */
 
-/** "3 years, 7 months" — the coarse unit is what matters here, not precision. */
+/** "3 years, 7 months". Coarse on purpose. */
 function formatAge(iso: string): string {
   const then = new Date(iso);
   const now = new Date();
@@ -240,11 +240,10 @@ function formatCount(value: number): string {
 
 /**
  * `escapeHtml` alone stops attribute breakout but not the value itself being a
- * `javascript:`/`data:` scheme — harmless in an `<img src>` (browsers won't
- * execute it there) but this is the one place that check was documented as an
- * invariant and not actually applied everywhere a URL lands in `src`/`href`.
- * These URLs come from the AppView's hydrated view, not a stranger's raw
- * record, so there's no known way to trigger the fallback today.
+ * `javascript:`/`data:` scheme, so every URL that lands in `src` or `href` gets
+ * the scheme check too. Browsers won't execute one in an `<img src>`, and these
+ * URLs come from the AppView's hydrated view, not a stranger's raw record, so
+ * there's no known way to trigger the fallback today.
  */
 function safeUrl(value: string): string {
   return safeHref(value) ?? "about:blank";
@@ -326,16 +325,15 @@ interface Card {
   originals: number;
   /** Human-readable moderation label names on this post or its author, if any. */
   labels: string[];
-  /** A reply renders identically to a standalone post otherwise, which on an art feed is often actively misleading. */
+  /** A reply renders identically to a standalone post otherwise, which on an art feed is often misleading. */
   isReply: boolean;
   isQuote: boolean;
 }
 
 /**
  * The only fields a card needs off an indexed row. Spelled out as its own type
- * because the likes browser renders posts from repos the index has never seen —
- * those get a synthesised row with no author range, and so no depth gauge,
- * rather than being dropped for lack of one.
+ * because the likes browser renders posts from repos the index has never seen.
+ * Those get a synthesised row with no author range, and so no depth gauge.
  */
 type CardRow = Pick<ShuffleRow, "createdAt" | "authorOldest" | "authorNewest">;
 
@@ -352,17 +350,16 @@ function depthOf(row: CardRow): number | null {
 /**
  * A single, well-formed BCP-47 tag, or null. Post text renders inside a
  * document declared `lang="en"` with nothing marking the many non-English (and
- * non-Latin-script) posts an art-follow feed surfaces — 3.1.2 requires that be
+ * non-Latin-script) posts an art-follow feed surfaces. WCAG 3.1.2 requires that be
  * identified where it's known. Only applied when the author declared exactly
  * one language, so this never guesses.
  */
 // ---------------------------------------------------------------------------
 // Moderation labels
 //
-// Read nowhere before this: `getPosts` already returns them on both the post
-// and its author, so surfacing them costs no extra request. Selection is
-// random and blind to content, which makes a labelled post appearing
-// unblurred and unwarned a real gap, not just a missing nicety.
+// `getPosts` already returns them on both the post and its author, so surfacing
+// them costs no extra request. Selection is random and blind to content, so
+// without this a labelled post would appear unblurred and unwarned.
 // ---------------------------------------------------------------------------
 
 /** Bluesky's own wording for its global label values; anything else shows its raw value. */
@@ -484,7 +481,7 @@ const THREE_YEARS_MS = 3 * 365 * 86_400_000;
 
 /**
  * Real month/year boundaries within an author's indexed range, positioned the
- * same way as the "you are here" tick (`depthOf`) — newest at 0%, oldest at
+ * same way as the "you are here" tick (`depthOf`): newest at 0%, oldest at
  * 100%. Endpoints are skipped since `gaugeHtml`'s "now"/oldest-year caps
  * already label them. Month ticks are dropped for authors indexed across more
  * than ~3 years, where they would otherwise be too dense to read.
@@ -525,9 +522,9 @@ function gaugeNotches(oldestIso: string, newestIso: string): Notch[] {
 function gaugeHtml(card: Card): string {
   if (card.depth === null) return '<div class="gauge"></div>';
   const fromTop = (1 - card.depth) * 100;
-  // UTC, to match the notch boundaries below. Reading this one in local time put
-  // the cap a year off from the notch sitting on top of it for anyone west of
-  // Greenwich whose oldest post landed in the first hours of January.
+  // UTC, to match the notch boundaries below. Local time would put the cap a year
+  // off from the notch sitting on top of it for anyone west of Greenwich whose
+  // oldest post landed in the first hours of January.
   const oldestYear = card.authorOldest ? new Date(card.authorOldest).getUTCFullYear() : "";
   const notches =
     card.authorOldest && card.authorNewest
@@ -541,11 +538,10 @@ function gaugeHtml(card: Card): string {
     )
     .join("");
   // A `title` on a plain div is not reliably exposed as a name by any AT, and
-  // the children were bare, unrelated spans — a screen reader read the whole
-  // thing as the disembodied string "now 2023 2022" with the one thing the
-  // widget exists to convey (the tick's position) carried entirely by inline
-  // `style`. `role="img"` plus one composed `aria-label` gives it a single,
-  // real text equivalent; the decorative children are hidden from that name.
+  // the children are unrelated spans: a screen reader would read "now 2023 2022"
+  // and miss the tick's position, which exists only in inline `style`.
+  // `role="img"` plus one composed `aria-label` gives the gauge a text
+  // equivalent; the decorative children are hidden from that name.
   const gaugeLabel =
     `Roughly ${Math.round(fromTop)}% of the way back through @${card.handle}'s indexed ` +
     `history, which runs from ${oldestYear} to now`;
@@ -563,8 +559,8 @@ function mediaHtml(card: Card): string {
 
   const items = shown
     .map((image, i) => {
-      // Keyed off this image's own ref rather than `i < card.originals`, which
-      // assumed every downloadable original sat in an unbroken prefix.
+      // Keyed off this image's own ref. Comparing `i < card.originals` would
+      // assume every downloadable original sits in an unbroken prefix.
       const grab =
         image.original !== null
           ? `<button class="grab" data-uri="${escapeHtml(card.uri)}" data-index="${i}"
@@ -577,9 +573,9 @@ function mediaHtml(card: Card): string {
 
       // A video poster is a server-chosen frame and frequently misleading, so the
       // thumbnail is only ever a placeholder for the real player. Empty alt
-      // when the author gave none, rather than the invented label "Video": the
-      // play button already carries `aria-label="Play video"`, so the poster
-      // itself is decorative until it's replaced by the actual `<video>`.
+      // when the author gave none: the play button already carries
+      // `aria-label="Play video"`, so the poster itself is decorative until it's
+      // replaced by the `<video>`.
       if (playable && i === 0) {
         const ratio = playable.aspectRatio
           ? ` style="aspect-ratio:${playable.aspectRatio.toFixed(4)}"`
@@ -593,18 +589,15 @@ function mediaHtml(card: Card): string {
 
       // Still a real link: a plain click opens the viewer, but Cmd or middle click
       // keeps working as a link to the original. Empty alt when the author gave
-      // none — inventing "Untitled image" both fed a screen reader a claim
-      // that isn't true and became the link's whole accessible name, so every
-      // alt-less image on a page produced an identically-named link. The link's
-      // own purpose is named directly instead, with the author's alt appended:
-      // an aria-label replaces everything inside the link, so leaving the alt out
-      // of it meant no screen reader ever announced it.
+      // none, since an invented one ("Untitled image") would be untrue and would
+      // give every alt-less image on a page an identically-named link. The
+      // aria-label names the link's own purpose and appends the author's alt: it
+      // replaces everything inside the link, so an alt left out of it is never
+      // announced by a screen reader.
       //
       // A single-image post's tile has no crop (multi-image tiles already force
-      // a square via CSS), so with no reserved height it collapsed to nothing
-      // until the image decoded — the most visible layout shift on a page whose
-      // whole point is looking at images. `aspectRatio` was already parsed and
-      // sat unused for anything but video.
+      // a square via CSS), so without a reserved height it would collapse to
+      // nothing until the image decoded and shift the page.
       const singleRatio =
         shown.length === 1 && image.aspectRatio ? ` style="aspect-ratio:${image.aspectRatio.toFixed(4)}"` : "";
       const position = card.images.length > 1 ? `, image ${i + 1} of ${card.images.length}` : "";
@@ -622,9 +615,8 @@ function mediaHtml(card: Card): string {
   const media = `<div class="media n${shown.length}"${veiled ? " inert" : ""}>${items}</div>`;
 
   if (!veiled) return media;
-  // A label without a reveal makes labelled content a mystery rather than a
-  // choice; blurring it in place, with the label's own name on the cover,
-  // keeps that choice on this page instead of routing it through Bluesky.
+  // Blurred in place, with the label's own name on the cover, so the reader can
+  // choose to see it on this page without going through Bluesky.
   return `<div class="veiled" data-veiled="1">
     ${media}
     <button class="veil-reveal" type="button" data-reveal="${escapeHtml(card.uri)}"${
@@ -638,15 +630,14 @@ function mediaHtml(card: Card): string {
 
 /**
  * Unlike Like/Repost/Bookmark, "Keep" isn't an existing Bluesky gesture with a
- * familiar meaning — a bare star gave no hint that pressing it does anything
- * beyond decorate the button, let alone that it holds the post locally and
- * stops it resurfacing. Spelling out the effect in the one place every
- * visitor can see it, signed in or not, is what actually makes it discoverable.
+ * familiar meaning, and a bare star gives no hint that it holds the post locally
+ * and stops it resurfacing. The label spells that out where every visitor can
+ * see it, signed in or not.
  */
 function keepLabel(kept: boolean): string {
   return kept
-    ? "Kept — won't resurface while digging. Click to release it."
-    : "Keep — holds this locally so it won't resurface while digging.";
+    ? "Kept. It won't resurface while digging. Click to release it."
+    : "Keep. Holds this locally so it won't resurface while digging.";
 }
 
 /**
@@ -674,9 +665,9 @@ function actionsHtml(card: Card): string {
     return (
       `<button class="act ${kind}" data-act="${action}" data-uri="${uri}" ` +
       // Name-from-content wins over `title` for a button, and the SVG is
-      // aria-hidden — so with a count present, the accessible name silently
-      // became the number ("1.2K") instead of the button's purpose. aria-label
-      // pins it explicitly; the count span is hidden from that computation.
+      // aria-hidden, so with a count present the accessible name would be the
+      // number ("1.2K") instead of the button's purpose. aria-label pins it; the
+      // count span is hidden from that computation.
       `${muted ? 'data-signed-out="1" ' : ""}aria-pressed="${on}" aria-label="${escapeHtml(
         label,
       )}" title="${escapeHtml(label)}">${glyph}` +
@@ -713,11 +704,10 @@ function actionsHtml(card: Card): string {
 
 function cardHtml(card: Card): string {
   const extra = card.images.length > 4 ? `+${card.images.length - 4} more` : "";
-  // Twelve `<article>`s with no heading inside any of them read to a screen
-  // reader as twelve identical, untitled regions — heading navigation, the
-  // primary way AT users skim a page, found nothing to jump between. `.age`
-  // already looks like a heading (30px serif); it just wasn't tagged as one.
-  // The visible text is unchanged — the handle is appended only for the
+  // Each card needs a heading: without one, a screen reader announces twelve
+  // identical, untitled regions, and heading navigation, the primary way AT users
+  // skim a page, finds nothing to jump between. `.age` is the heading because it
+  // already looks like one (30px serif). The handle is appended only for the
   // article's accessible name, via a visually-hidden span.
   const cardId = `find-${card.uri.replace(/[^a-zA-Z0-9]/g, "-")}`;
   return `<article class="find" aria-labelledby="${cardId}">
@@ -749,9 +739,8 @@ function cardHtml(card: Card): string {
       <div class="stamp">
         <span>${escapeHtml(formatDate(card.createdAt))}</span>
         ${card.isVideo ? '<span class="badge">video</span>' : ""}
-        <!-- Rendered identically to a standalone post otherwise — on an art feed,
-             a reply or a quote pulled out of its thread can be genuinely
-             incomprehensible or misread as being about something it isn't. -->
+        <!-- A reply or a quote pulled out of its thread can be incomprehensible, or
+             misread as being about something it isn't. -->
         ${card.isReply ? '<span class="badge" title="This post is a reply">reply</span>' : ""}
         ${card.isQuote ? '<span class="badge" title="This post quotes another">quote</span>' : ""}
         ${extra ? `<span>${escapeHtml(extra)}</span>` : ""}
@@ -769,7 +758,7 @@ function cardHtml(card: Card): string {
  * Digs are numbered so a slower one cannot finish on top of a faster one. Six
  * different controls call this, and the shared card state is keyed by URI: an
  * older dig clearing `targets` after a newer one filled it leaves cards on screen
- * whose Play and Download buttons quietly do nothing.
+ * whose Play and Download buttons do nothing.
  */
 /**
  * Deferred a frame (twice, to be safe across engines) rather than called
@@ -781,8 +770,7 @@ function cardHtml(card: Card): string {
  */
 function scrollToTop(): void {
   // Checked fresh on every call, not cached: the preference can change at
-  // runtime, and this is the one full-viewport motion in the app that fires on
-  // every single dig.
+  // runtime, and this full-viewport motion fires on every dig.
   const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
@@ -797,7 +785,7 @@ let digGeneration = 0;
 let digFilter: { did: string; handle: string } | undefined;
 
 /**
- * True while `#results` holds the kept list rather than a page of finds — set
+ * True while `#results` holds the kept list rather than a page of finds. Set
  * by `showKeptPage()`, cleared the moment `dig()` runs again for any reason
  * (the Dig button, a filter change, digging one author, or the Index panel's
  * own "Back to digging" exit).
@@ -805,9 +793,9 @@ let digFilter: { did: string; handle: string } | undefined;
 let viewingKept = false;
 
 /**
- * The two full-page alternatives to a page of finds — the kept list and an
- * account's likes — always go away together, since both occupy `#results` and
- * only one banner can honestly describe what is on screen.
+ * The two full-page alternatives to a page of finds (the kept list and an
+ * account's likes) always go away together, since both occupy `#results` and
+ * only one banner can be right about what is on screen.
  */
 function hidePageBanners(): void {
   viewingKept = false;
@@ -821,32 +809,30 @@ function setDigFilter(filter: { did: string; handle: string } | undefined): void
   digFilter = filter;
   ui.diggingAs.hidden = !filter;
   ui.diggingHandle.textContent = filter ? `@${filter.handle}` : "";
-  // So a chosen author filter survives a reload instead of silently reverting
-  // to global digging the next time this page opens.
+  // So a chosen author filter survives a reload.
   void setMeta("dig_filter", filter ? JSON.stringify(filter) : "");
 }
 
 /**
- * `afterMessageHtml` is shown once the page has rendered. Raw HTML, not text —
+ * `afterMessageHtml` is shown once the page has rendered. Raw HTML, not text:
  * every current caller passes a literal string with only numeric interpolation,
  * so keep it that way; anything else (a handle, an error message) must be
- * `escapeHtml`'d before reaching here. Callers cannot set the note
- * themselves beforehand — digging clears it — so they hand it over instead.
+ * `escapeHtml`'d before reaching here. Digging clears the note, so callers
+ * cannot set it themselves beforehand and hand it over instead.
  */
 async function dig(afterMessageHtml?: string): Promise<void> {
   const generation = ++digGeneration;
   const superseded = (): boolean => generation !== digGeneration;
 
-  // Every path back to normal digging — the Dig button, an age/toggle change,
-  // digging one author, or the kept-page's own "Back to digging" — runs
-  // through here, so this is the one place that needs to know the kept page
-  // is going away.
+  // Every path back to normal digging (the Dig button, an age/toggle change,
+  // digging one author, or the kept-page's own "Back to digging") runs through
+  // here, so only this place needs to know the kept page is going away.
   hidePageBanners();
 
-  // Three characters, exactly as wide as "Dig" in a monospace face. "Digging" was
-  // 34px wider, and with the mark now in the header there is not enough slack for
-  // that — every dig bumped the row onto two lines and back. Both buttons move in
-  // lockstep, so the trailing button can't be tapped again while the header one shows busy.
+  // Three characters, exactly as wide as "Dig" in a monospace face. "Digging" is
+  // 34px wider, more than the header has room for: every dig would bump the row
+  // onto two lines and back. Both buttons move in lockstep, so the trailing button
+  // can't be tapped again while the header one shows busy.
   for (const button of [ui.dig, ui.digBottom]) {
     button.disabled = true;
     button.textContent = "···";
@@ -894,10 +880,10 @@ async function dig(afterMessageHtml?: string): Promise<void> {
     galleries.clear();
     releaseObjectUrls();
     const cards: Card[] = [];
-    // Hydrated but unrenderable — the AppView still knows the post, so it is not
+    // Hydrated but unrenderable: the AppView still knows the post, so it is not
     // "missing" and never gets deleted, but nothing can be drawn for it either.
-    // Marking these seen alongside the rendered ones stops each from silently
-    // consuming a slot in every future page forever.
+    // Marking these seen alongside the rendered ones stops each from consuming a
+    // slot in every future page.
     const unrenderable: string[] = [];
     // Not marked seen, so signing in brings these back.
     let withheld = 0;
@@ -910,10 +896,9 @@ async function dig(afterMessageHtml?: string): Promise<void> {
       }
       const card = toCard(post, row, kept.has(post.uri));
       if (card.images.length === 0) unrenderable.push(post.uri);
-      // "Hide" removes a labelled post from the page entirely rather than
-      // rendering a blurred placeholder for it — treated the same as an
-      // unrenderable post so it doesn't keep consuming a slot on every future
-      // page either.
+      // "Hide" removes a labelled post from the page entirely, with no blurred
+      // placeholder. Treated the same as an unrenderable post so it doesn't keep
+      // consuming a slot on every future page either.
       else if (card.labels.length > 0 && labelPolicy === "hide") unrenderable.push(post.uri);
       else cards.push(card);
     }
@@ -929,15 +914,15 @@ async function dig(afterMessageHtml?: string): Promise<void> {
     }
 
     ui.results.innerHTML = cards.map(cardHtml).join("");
-    // Every dig replaces this element's contents outright, which previously
-    // dropped keyboard focus to <body> with nothing marking that a new page had
-    // loaded. `#results` is focusable only via `tabindex="-1"`, so this doesn't
-    // add a stop to normal Tab order.
+    // Every dig replaces this element's contents, which would drop keyboard focus
+    // to <body> with nothing marking that a new page had loaded. `#results` is
+    // focusable only via `tabindex="-1"`, so this doesn't add a stop to normal Tab
+    // order.
     ui.results.focus();
     // Not awaited into the catch below: the cards are already on screen, so a
     // failure here (a full quota, say) is a seen-state problem, not a load
     // failure, and painting "Could not load posts" over a rendered page would
-    // be actively wrong.
+    // be wrong.
     markShown([...cards.map((card) => card.uri), ...unrenderable]).catch((err: unknown) => {
       console.warn("Could not record seen state", err);
     });
@@ -965,8 +950,8 @@ async function dig(afterMessageHtml?: string): Promise<void> {
  * `superseded` is threaded in rather than checked against `digGeneration`
  * directly so this shares one notion of staleness with its caller. Without it,
  * a slow dig that found nothing could resume after `await stats()` and wipe a
- * *newer* dig's rendered cards — replacing real results with "nothing left to
- * surface", and revoking the object URL of a video the newer page had started
+ * *newer* dig's rendered cards, replacing real results with "nothing left to
+ * surface" and revoking the object URL of a video the newer page had started
  * playing.
  */
 async function showEmptyNote(superseded: () => boolean, withheld = 0): Promise<void> {
@@ -1023,9 +1008,8 @@ async function handleGrab(button: HTMLButtonElement): Promise<void> {
     button.dataset.state = "done";
     setLabel(button, "Saved");
   } catch (err) {
-    // "Failed" alone gave no reason, and the only explanation went to the
-    // console — a place someone chasing a failed download was unlikely to be
-    // looking, right after a fetch that could have taken thirty seconds.
+    // "Failed" alone gives no reason, and someone chasing a failed download is
+    // unlikely to be looking in the console, so the title carries the message.
     button.dataset.state = "failed";
     const message = err instanceof Error ? err.message : String(err);
     setLabel(button, "Failed");
@@ -1085,7 +1069,7 @@ async function applyAction(button: HTMLButtonElement): Promise<void> {
   const uri = button.dataset.uri;
   if (!act || !uri) return;
 
-  // Keeping is purely local — no Bluesky account needed, unlike the gestures below.
+  // Keeping is purely local: no Bluesky account needed, unlike the gestures below.
   if (act !== "keep" && !isSignedIn()) {
     openAuth();
     return;
@@ -1139,24 +1123,20 @@ async function applyAction(button: HTMLButtonElement): Promise<void> {
         state.kept = true;
       }
       button.setAttribute("aria-pressed", String(state.kept));
-      // The title set at render time goes stale the moment this toggles — left
-      // alone, a second click would show "Keep" again with no acknowledgement
-      // the first one did anything.
+      // The title set at render time goes stale the moment this toggles.
       const label = keepLabel(state.kept);
       button.setAttribute("aria-label", label);
       button.title = label;
-      // A tooltip never shows on a tap, so this is the only feedback a touch
-      // user gets that the star did something beyond change color — and that
-      // what it did was hold the post locally, not send it anywhere. Skipped
+      // A tooltip never shows on a tap, so this is the only way a touch user learns
+      // that the star held the post locally and sent nothing anywhere. Skipped
       // while viewing the kept list itself, where that's already the context.
       if (state.kept && !viewingKept) {
         ui.note.innerHTML =
           `<strong>Kept.</strong> It stays on this device and won't resurface while ` +
-          `digging &mdash; see it again from the Index panel's Kept posts list.`;
+          `digging. See it again from the Index panel's Kept posts list.`;
       }
       // Unkeeping while browsing the kept list removes the card from the page
-      // immediately, rather than leaving a stale one whose star is off, and
-      // keeps the banner's count in step.
+      // immediately and keeps the banner's count in step.
       if (!state.kept && viewingKept) {
         button.closest("article.find")?.remove();
         const remaining = ui.results.querySelectorAll("article.find").length;
@@ -1169,10 +1149,9 @@ async function applyAction(button: HTMLButtonElement): Promise<void> {
       }
     }
   } catch (err) {
-    // The glyph and count stay put; failure shows as the red state. `#note`
-    // alone put the explanation as far as twelve cards away from the button
-    // that failed — the button's own title/aria-label now carries the actual
-    // reason too, restored once the red state clears.
+    // The glyph and count stay put; failure shows as the red state. `#note` can be
+    // as far as twelve cards away from the button that failed, so the button's own
+    // title/aria-label carries the reason too, restored once the red state clears.
     button.dataset.failed = "1";
     const message = err instanceof Error ? err.message : String(err);
     const originalTitle = button.title;
@@ -1213,7 +1192,7 @@ function releaseObjectUrls(): void {
  * The HLS manifest would stream and seek correctly, but needs a player library
  * outside Safari, so it stays a fallback.
  *
- * The download button is left in place — only the poster and the play control go.
+ * The download button is left in place; only the poster and the play control go.
  */
 async function playVideo(button: HTMLButtonElement): Promise<void> {
   const uri = button.dataset.play;
@@ -1236,8 +1215,8 @@ async function playVideo(button: HTMLButtonElement): Promise<void> {
         `${info.alt ? ` aria-label="${escapeHtml(info.alt)}"` : ""}` +
         ` src="${escapeHtml(src)}"></video>`,
     );
-    // Activating Play with the keyboard removed the focused element outright,
-    // dropping focus to `body` with nothing to say where it went.
+    // Activating Play with the keyboard removes the focused element, which would
+    // drop focus to `body` with nothing to say where it went.
     figure.querySelector("video")?.focus();
     button.remove();
   };
@@ -1266,8 +1245,7 @@ async function playVideo(button: HTMLButtonElement): Promise<void> {
 //
 // Multi-image posts are cropped to square tiles so a page of finds stays on a
 // grid, which means the thumbnail is often not the whole picture. Opening the
-// original in a new tab answered that but threw you out of the app, losing the
-// page of finds you were part-way through.
+// original in a new tab would lose the page of finds you were part-way through.
 // ---------------------------------------------------------------------------
 
 let viewing: { uri: string; index: number; images: ViewImage[] } | undefined;
@@ -1286,8 +1264,8 @@ function renderViewer(): void {
   ui.lbPrev.hidden = total < 2;
   ui.lbNext.hidden = total < 2;
 
-  // Only offer the download when *this* image has an original on record — an
-  // index comparison assumed the downloadable ones formed an unbroken prefix.
+  // Only offer the download when *this* image has an original on record. An index
+  // comparison would assume the downloadable ones form an unbroken prefix.
   ui.lbDownload.hidden = !targets.get(viewing.uri)?.refs[viewing.index];
 }
 
@@ -1327,9 +1305,9 @@ ui.lbPrev.addEventListener("click", () => stepViewer(-1));
 ui.lbNext.addEventListener("click", () => stepViewer(1));
 ui.lbClose.addEventListener("click", closeViewer);
 
-// Closes on any click that isn't the image or a control — not just a click that
+// Closes on any click that isn't the image or a control, not just a click that
 // lands exactly on the dialog element. `.lb-bar` is a full-width fixed strip, so
-// most of what reads as "blank space" around the caption is actually inside it.
+// most of what reads as "blank space" around the caption is inside it.
 ui.lightbox.addEventListener("click", (event) => {
   if (suppressNextLightboxClick) {
     suppressNextLightboxClick = false;
@@ -1357,13 +1335,13 @@ ui.lbImg.addEventListener("pointerdown", (event) => {
   swipeStart = { x: event.clientX, y: event.clientY };
   // Cleared here as well as in the click handler: a touch swipe exceeds the tap
   // slop, so the browser synthesizes no click at all and the flag would
-  // otherwise stay set and eat the *next* legitimate tap-to-close — including
-  // one in a later viewer session entirely.
+  // otherwise stay set and eat the *next* legitimate tap-to-close, even one in a
+  // later viewer session.
   suppressNextLightboxClick = false;
   // Routes every later event for this pointer here even once it leaves the
   // image's box, which a fast flick or a portrait image on a wide screen does
   // easily. Without it the pointerup lands on the bar or backdrop instead, so
-  // the swipe silently does nothing and its click closes the viewer.
+  // the swipe does nothing and its click closes the viewer.
   if (event.pointerId !== undefined) {
     try {
       ui.lbImg.setPointerCapture(event.pointerId);
@@ -1398,8 +1376,8 @@ ui.lightbox.addEventListener("keydown", (event) => {
   }
 });
 
-// Covers the paths that bypass our buttons entirely — Escape, and the browser
-// closing the dialog itself.
+// Covers the paths that bypass our buttons: Escape, and the browser closing the
+// dialog itself.
 ui.lightbox.addEventListener("close", () => {
   viewing = undefined;
   ui.lbImg.removeAttribute("src");
@@ -1435,12 +1413,12 @@ ui.lbDownload.addEventListener("click", async () => {
   }
 });
 
-/** Shared by `#results` and the Index panel's kept-post list — both render `cardHtml()` output. */
+/** Shared by `#results` and the Index panel's kept-post list, which both render `cardHtml()` output. */
 function handleCardClick(event: MouseEvent): void {
   const node = event.target;
   // Element, not HTMLElement: every button in here contains an inline SVG, and a
   // click landing on the glyph makes the target an SVGPathElement. Narrowing to
-  // HTMLElement silently swallowed those clicks, so only the padding worked.
+  // HTMLElement would swallow those clicks, so only the padding would work.
   if (!(node instanceof Element)) return;
   // Modifier and non-primary clicks fall through to the anchor, so opening the
   // original in a new tab still works for anyone who wants it.
@@ -1450,9 +1428,9 @@ function handleCardClick(event: MouseEvent): void {
     openViewer(zoom.dataset.zoom ?? "", Number(zoom.dataset.index ?? 0));
     return;
   }
-  // A `<button>` now, not an `<a href="#">` — it performs an in-page filter
-  // action, not navigation, and a link here read as one to both sighted users
-  // (identical styling to the genuinely-navigating name link beside it) and
+  // A `<button>`, not an `<a href="#">`, because it performs an in-page filter
+  // action, not navigation. A link here would read as navigation to both sighted
+  // users (identical styling to the name link beside it, which does navigate) and
   // assistive tech (announced as "link" while doing a button's job).
   const handle = node.closest<HTMLButtonElement>("button[data-dig-author]");
   if (handle) {
@@ -1486,7 +1464,7 @@ function handleCardClick(event: MouseEvent): void {
     return;
   }
   // Checked before `.act`: the download-all button carries both, and routing it
-  // to applyAction would silently do nothing.
+  // to applyAction would do nothing.
   const all = node.closest<HTMLButtonElement>("button[data-all]");
   if (all) {
     void handleGrabAll(all);
@@ -1581,7 +1559,7 @@ ui.authForm.addEventListener("submit", async (event) => {
     reflectAccount();
     await syncBookmarks();
     // Re-hydrate so the buttons reflect real viewer state rather than blanks.
-    await dig("<strong>Signed in.</strong> Likes, reposts and bookmarks are live.");
+    await dig("<strong>Signed in.</strong> You can now like, repost and bookmark.");
   } catch (err) {
     setFieldError(
       ui.authHandle,
@@ -1668,9 +1646,9 @@ async function runCrawl(handle: string, options: { deep: boolean }): Promise<voi
       onProgress: showProgress,
       onFirstPosts,
     });
-    // Stopping used to leave the strip on screen forever: the click handler hid
-    // it, then the aborting crawl's own "Stopped" progress report showed it
-    // again, and returning here skipped every later `hideProgress`.
+    // Hidden again here, because the click handler hides the strip, the aborting
+    // crawl's own "Stopped" progress report then shows it again, and returning
+    // skips every later `hideProgress`.
     if (shallow.stopped) {
       hideProgress();
       return;
@@ -1695,15 +1673,13 @@ async function runCrawl(handle: string, options: { deep: boolean }): Promise<voi
       failedAccounts += deep.failedAccounts;
     }
 
-    // Accounts that failed permanently (suspended, deleted, blocked) used to
-    // vanish into the console — "Index complete" could be true of everything
-    // except the accounts that never got read at all, with nothing here to
-    // say so.
+    // Some accounts fail permanently (suspended, deleted, blocked). Without the
+    // count, "Index complete" would hide that they were never read at all.
     showProgress({
       phase: "done",
       message:
         failedAccounts > 0
-          ? `Index complete — ${failedAccounts} account${failedAccounts === 1 ? "" : "s"} could not be read`
+          ? `Index complete, but ${failedAccounts} account${failedAccounts === 1 ? "" : "s"} could not be read`
           : "Index complete",
       fraction: 1,
       postsAdded: 0,
@@ -1717,7 +1693,7 @@ async function runCrawl(handle: string, options: { deep: boolean }): Promise<voi
     // the useful thing to say is that the index so far is intact and usable.
     const quota = err instanceof DOMException && err.name === "QuotaExceededError";
     const message = quota
-      ? "This browser is out of storage for the index. What has been found so far is kept — export it, or free space and dig again."
+      ? "This browser is out of storage for the index. What has been found so far is kept. Export it, or free space and dig again."
       : err instanceof Error
         ? err.message
         : String(err);
@@ -1729,9 +1705,8 @@ async function runCrawl(handle: string, options: { deep: boolean }): Promise<voi
       hideProgress();
     }
     // Deliberately not rethrown. The failure is already reported above, and none
-    // of the three callers (`startFresh`, Dig deeper, Check for new posts) catch
-    // — so rethrowing only produced an unhandledrejection alongside the message,
-    // including on the quota path this block goes out of its way to explain.
+    // of the three callers (`startFresh`, Dig deeper, Check for new posts) catch,
+    // so rethrowing would only add an unhandledrejection alongside the message.
   } finally {
     window.removeEventListener("beforeunload", warnBeforeLeaving);
     crawlController = undefined;
@@ -1763,8 +1738,9 @@ ui.setupForm.addEventListener("submit", (event) => {
   void startFresh(handle);
 });
 
-// A fast, real end-to-end run costs one tap instead of trusting a twelve-minute
-// promise cold. No count or time is promised in the copy: that follow list grows.
+// A fast end-to-end run for one tap, for anyone unwilling to start with a
+// twelve-minute crawl. No count or time is promised in the copy: that follow list
+// grows.
 ui.tryDemo.addEventListener("click", () => {
   setFieldError(ui.handle, ui.setupError, null);
   void startFresh("bsky.app");
@@ -1774,11 +1750,10 @@ async function startFresh(handle: string): Promise<void> {
   const owner = await getMeta("owner_handle");
   const normalised = handle.replace(/^@/, "").toLowerCase();
   if (owner && owner !== normalised) {
-    // Resolve first, wipe second. The other order erased a finished index —
-    // twelve minutes of crawling — before discovering the new handle was a typo
-    // or a deleted account, since resolution did not happen until inside the
-    // crawl. The confirm below is the point of no return, so nothing that can
-    // fail on bad input may come after it.
+    // Resolve first, wipe second. The other order would erase a finished index,
+    // twelve minutes of crawling, before discovering that the new handle was a typo
+    // or a deleted account. The confirm below is the point of no return, so nothing
+    // that can fail on bad input may come after it.
     setFieldError(ui.handle, ui.setupError, null);
     try {
       await resolveHandle(normalised);
@@ -1818,8 +1793,8 @@ async function refreshStats(): Promise<void> {
     ["Accounts followed", s.authors.toLocaleString()],
     ["Fully indexed", `${s.authorsComplete.toLocaleString()} of ${s.authors.toLocaleString()}`],
     ["Media posts", s.posts.toLocaleString()],
-    // Distinct posts excluded, not a count of exclusion records — one post can
-    // now carry several reasons at once, so those two numbers differ.
+    // Distinct posts excluded, not a count of exclusion records: one post can
+    // carry several reasons at once, so those two numbers differ.
     ["Excluded posts", s.excluded.toLocaleString()],
     ["Already surfaced", s.seen.toLocaleString()],
     ["Still unseen", s.unseen.toLocaleString()],
@@ -1832,12 +1807,11 @@ async function refreshStats(): Promise<void> {
       usage.quota > 0 ? `${formatBytes(usage.usage)} of ${formatBytes(usage.quota)}` : formatBytes(usage.usage),
     ]);
   }
-  // `requestPersistence()` ran at boot but its result went nowhere — a browser
-  // that refused eviction protection left the index one Safari week-away-from
-  // the tab from being silently cleared, with nothing here to say so.
+  // Where the browser refuses eviction protection, a week away from the tab in
+  // Safari can clear the index, so the `requestPersistence()` result is shown.
   rows.push([
     "Eviction protection",
-    storagePersisted ? "Granted" : "Not granted — export if you care about this index",
+    storagePersisted ? "Granted" : "Not granted. Export if you care about this index",
   ]);
 
   ui.statsList.innerHTML = rows
@@ -1860,9 +1834,8 @@ async function refreshStats(): Promise<void> {
 // Kept-post list
 //
 // Renders full-page through `#results`, the same element and the same
-// `cardHtml()` a normal dig uses — a cramped scroll box wedged inside the
-// Index dialog gave the gauge no room to mean anything and made every card
-// feel like an afterthought next to the real page of finds.
+// `cardHtml()` a normal dig uses, because a scroll box inside the Index dialog
+// leaves the depth gauge too little room to read.
 // ---------------------------------------------------------------------------
 
 function updateKeptBanner(count: number): void {
@@ -1924,7 +1897,7 @@ async function showKeptPage(): Promise<void> {
         ? cards.map(cardHtml).join("")
         : withheld > 0
           ? ""
-          : `<p class="note">Nothing kept could be loaded — it may have been deleted upstream.</p>`;
+          : `<p class="note">Nothing kept could be loaded. It may have been deleted upstream.</p>`;
     if (withheld > 0) ui.note.innerHTML = withheldNote(withheld);
     ui.results.focus();
     scrollToTop();
@@ -1947,8 +1920,8 @@ ui.exitKept.addEventListener("click", () => void dig());
 // What one of the accounts you follow has liked, rendered full-page through
 // `#results` with the same `cardHtml()` a dig uses. Reading it needs no account
 // of your own: `app.bsky.feed.like` is a public collection in that account's
-// repo — the same one the crawl already reads from the owner's to build
-// exclusions — so this walks it a page at a time straight from their PDS.
+// repo (the crawl reads the owner's to build exclusions), so this walks it a page
+// at a time straight from their PDS.
 // ---------------------------------------------------------------------------
 
 const LIKE_COLLECTION = "app.bsky.feed.like";
@@ -1968,7 +1941,7 @@ interface LikesView {
   cursor?: string;
   /** Already rendered, so a repeat press cannot draw the same card twice. */
   shown: Set<string>;
-  /** Liked posts not drawn — no media, deleted, hidden by label, or held back from signed-out visitors. */
+  /** Liked posts not drawn: no media, deleted, hidden by label, or held back from signed-out visitors. */
   skipped: number;
   exhausted: boolean;
 }
@@ -2013,8 +1986,8 @@ async function showLikesPage(target?: { did: string; handle: string }): Promise<
   if (fresh) {
     // Cleared here rather than after the cards are built: `toCard` populates
     // these maps as it goes, so a clear on the far side of the fetch would wipe
-    // the very state the new cards need. The old cards leave the DOM in the
-    // same breath, so nothing on screen outlives its state.
+    // the state the new cards need. The old cards leave the DOM at the same time,
+    // so nothing on screen outlives its state.
     targets.clear();
     actions.clear();
     videos.clear();
@@ -2112,12 +2085,12 @@ async function showLikesPage(target?: { did: string; handle: string }): Promise<
         `<strong>Nothing with media in @${escapeHtml(view.handle)}'s likes.</strong> ` +
         (view.exhausted
           ? `Their likes are text posts, have been deleted, or can only be shown when you sign in.`
-          : `Nothing in the ${view.skipped.toLocaleString()} most recent could be drawn — press More to keep looking.`);
+          : `Nothing in the ${view.skipped.toLocaleString()} most recent could be drawn. Press More to keep looking.`);
       return;
     }
 
-    // The skipped count is the honest answer to "why did that only add three
-    // cards" — the likes are there, they just aren't media posts.
+    // The skipped count answers "why did that only add three cards": the likes are
+    // there, they just aren't media posts.
     if (cards.length === 0) {
       ui.note.innerHTML = view.exhausted
         ? `<strong>That's all of @${escapeHtml(view.handle)}'s likes.</strong>`
@@ -2139,9 +2112,9 @@ async function showLikesPage(target?: { did: string; handle: string }): Promise<
 }
 
 ui.viewLikes.addEventListener("click", () => {
-  // The button only exists inside the "Digging @handle" row, so there is always
-  // a filtered account to read — but a stale click after it cleared would
-  // otherwise read an undefined repo.
+  // The button only exists inside the "Digging @handle" row, so there is normally
+  // a filtered account to read. A stale click after it cleared would otherwise
+  // read an undefined repo.
   if (!digFilter) return;
   void showLikesPage(digFilter);
 });
@@ -2220,11 +2193,9 @@ ui.openSettings.addEventListener("click", () => {
   void Promise.all([refreshStats(), loadAuthorList()]).then(() => {
     ui.settings.showModal();
     // `showModal()` auto-focuses the first focusable control (the Sensitive
-    // content select), which paints a distracting ring nobody asked for on
-    // every single open. Moving focus to the heading instead still gives
-    // screen readers a "the dialog opened, here's its title" announcement,
-    // and a real Tab press still reaches every control from here — the ring
-    // that a keyboard user earns by pressing Tab is untouched.
+    // content select), which paints a distracting ring on every open. Moving focus
+    // to the heading still makes screen readers announce the dialog's title, and
+    // Tab still reaches every control from here with its ring intact.
     ui.settingsTitle.focus();
   });
 });
@@ -2321,10 +2292,9 @@ ui.file.addEventListener("change", async () => {
   if (!file) return;
 
   // `resetAll()` inside `importIndex` erases the whole existing index with no
-  // confirmation of its own — the same destructive step `startFresh` already
-  // gates behind a confirm, just reached through a different button. Only
-  // asked when there is actually something to lose: `ui.importFirst` (the
-  // setup-screen path) only ever appears with nothing indexed yet.
+  // confirmation of its own, so this asks first, as `startFresh` does. Only asked
+  // when there is something to lose: `ui.importFirst` (the setup-screen path) only
+  // ever appears with nothing indexed yet.
   const existing = await stats();
   if (existing.posts > 0) {
     const ok = window.confirm(
@@ -2402,20 +2372,19 @@ ui.dig.addEventListener("click", () => void dig());
 ui.digBottom.addEventListener("click", () => void dig());
 ui.age.addEventListener("change", () => void dig());
 ui.liked.addEventListener("change", () => void dig());
-// "Allow repeats" sat here with no listener while its two neighbours in the same
-// cluster re-dug instantly, so it read as a broken checkbox.
+// Its two neighbours in the same cluster re-dig instantly, so without a listener
+// "Allow repeats" would read as a broken checkbox.
 ui.seen.addEventListener("change", () => void dig());
 ui.toTop.addEventListener("click", () => scrollToTop());
 
 /**
  * On mobile, `#pinned-row` is `position: fixed` (see the 700px query) so it can
- * stay put while `.controls-row-2` scrolls away underneath it — but a fixed
+ * stay put while `.controls-row-2` scrolls away underneath it. A fixed
  * element reserves no space of its own, so `header` needs an explicit
  * padding-top standing in for it. That height isn't constant: it grows by a
  * line whenever the "Digging @handle" chip wraps `.controls-row-1` onto two
- * rows. Mirroring the live height into a CSS variable, rather than hard-coding
- * one, keeps the reserved space correct in both states without duplicating the
- * chip's wrapping logic in CSS.
+ * rows. Mirroring the live height into a CSS variable keeps the reserved space
+ * correct in both states without duplicating the chip's wrapping logic in CSS.
  */
 new ResizeObserver(([entry]) => {
   if (!entry) return;
@@ -2425,7 +2394,7 @@ new ResizeObserver(([entry]) => {
   );
 }).observe(ui.pinnedRow);
 
-/** Whether the browser granted eviction protection — shown in the Index panel, since the call used to run and its result go straight to the floor. */
+/** Whether the browser granted eviction protection. Shown in the Index panel. */
 let storagePersisted = false;
 
 async function boot(): Promise<void> {
@@ -2435,8 +2404,7 @@ async function boot(): Promise<void> {
   applyLabelPolicy(await getMeta("label_policy"));
   ui.labelPolicy.value = labelPolicy;
 
-  // Restores a chosen author filter across a reload, rather than silently
-  // reverting to global digging every time this page opens.
+  // Restores a chosen author filter across a reload.
   const savedFilter = await getMeta("dig_filter");
   if (savedFilter) {
     try {
@@ -2445,8 +2413,8 @@ async function boot(): Promise<void> {
         setDigFilter({ did: parsed.did, handle: parsed.handle });
       }
     } catch {
-      // Malformed value from an older build or a hand-edited export — ignored,
-      // not fatal, since digging just falls back to the whole index.
+      // Malformed value from an older build or a hand-edited export. Ignored, not
+      // fatal, since digging just falls back to the whole index.
     }
   }
 
@@ -2482,9 +2450,9 @@ async function boot(): Promise<void> {
 }
 
 /**
- * `frame-ancestors` in the CSP meta tag is silently ignored by every browser —
- * it only takes effect as a response header, which GitHub Pages cannot send —
- * so a framing page could otherwise overlay this one and clickjack a signed-in
+ * `frame-ancestors` in the CSP meta tag is ignored by every browser without a
+ * warning. It only takes effect as a response header, which GitHub Pages cannot
+ * send, so a framing page could otherwise overlay this one and clickjack a signed-in
  * like/repost/bookmark. Weak in practice, since the attacker can't choose
  * which random post is on screen to target, but the mitigation costs nothing.
  */

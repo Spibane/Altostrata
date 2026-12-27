@@ -18,7 +18,7 @@ export interface Facet {
 }
 
 // Facet offsets are indices into the UTF-8 encoding of the text, not into the
-// JavaScript string. Slicing by character index silently corrupts any post
+// JavaScript string. Slicing by character index corrupts any post
 // containing an emoji or a non-Latin script, which on an art feed is most of them.
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -28,12 +28,10 @@ const decoder = new TextDecoder();
  * from a stranger's post and lands in an href, so `javascript:` and `data:` are
  * live XSS vectors on a page that anyone can visit.
  *
- * Exported so `app.ts` can apply the same check to image/avatar URLs, which
- * currently reach the DOM only `escapeHtml`'d — not scheme-checked. Not
- * exploitable today, since those URLs come from the AppView's hydrated view
- * objects rather than a stranger's raw record, but the invariant this file
- * documents ("a uri goes into an href, so its scheme must be checked") should
- * hold everywhere a uri goes into an href, not just here.
+ * Exported so `app.ts` can apply the same check to image and avatar URLs (see
+ * `safeUrl` there). Those come from the AppView's hydrated view objects rather
+ * than a stranger's raw record, so nothing exploits them today, but the scheme is
+ * checked everywhere a uri goes into an href.
  */
 export function safeHref(uri: string): string | null {
   try {

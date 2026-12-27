@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Altostrata</title>
 <meta name="description" content="Rediscover old media posts from the people you follow on Bluesky. Runs entirely in your browser.">
-<!-- Cards are assembled as HTML strings from other people's posts, so escaping is
-     load-bearing. This makes a slip non-fatal: with script-src 'self' an injected
-     inline script or onerror attribute cannot run. connect-src, img-src and
+<!-- Cards are assembled as HTML strings from other people's posts, so one missed
+     escape would let a post inject markup. With script-src 'self' an injected
+     inline script or onerror attribute still cannot run. connect-src, img-src and
      media-src stay open to https because a PDS can be on any host. style-src needs
      unsafe-inline for the stylesheet in this file. frame-ancestors is omitted
-     deliberately — it is ignored in a meta policy, and GitHub Pages cannot set
+     because it is ignored in a meta policy, and GitHub Pages cannot set
      headers. -->
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'none';
@@ -30,11 +30,11 @@
 <!-- Inline SVG icon, so there is no binary to fetch and nothing to keep in sync.
      Three bars rather than the four in the header mark: at 16px a 7px bar is
      barely over one pixel, and four of them smear into a grey block. The dark
-     tile is what keeps the pale bars visible on a light browser tab. -->
+     tile keeps the pale bars visible on a light browser tab. -->
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230a0a0b'/><rect x='12' y='17' width='40' height='7' rx='3.5' fill='%23f7f7f8' opacity='.92'/><rect x='12' y='30' width='28' height='7' rx='3.5' fill='%23f7f7f8' opacity='.5'/><rect x='12' y='43' width='40' height='7' rx='3.5' fill='%23f7f7f8' opacity='.28'/><circle cx='44' cy='33.5' r='8' fill='%23ffb224'/></svg>">
-<!-- iOS ignores SVG here, so this one is a real PNG. It matters more than
-     decoration: an installed site gets far gentler storage eviction than a
-     bookmarked one, and this index is expensive to rebuild. -->
+<!-- iOS ignores SVG here, so this one is a PNG. An installed site gets far gentler
+     storage eviction than a bookmarked one, and this index is expensive to
+     rebuild. -->
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <!-- Declares the page as already-dark, so browsers and extensions that offer to
      darken pages can detect there is nothing to do. -->
@@ -44,8 +44,8 @@
 :root {
   /* Without this, Chromium and Edge apply auto-dark-mode on top of an already
      dark page, flattening the text and action colours to their own greys while
-     leaving saturated hues alone. Declaring the scheme opts out, and gets native
-     dark form controls for free. */
+     leaving saturated hues alone. Declaring the scheme opts out, and also gets
+     native dark form controls. */
   color-scheme: dark;
 
   /* True-neutral darks: the old palette had a green cast that read as grubby. */
@@ -55,24 +55,23 @@
   --text: #f7f7f8;
   --dim: #9a9ba1;
 
-  /* Was #6b6d75, which measured 3.83:1 on --ink and 3.50:1 on --panel — under
-     the 4.5:1 floor everywhere it was used, and none of it is large enough to
-     qualify for the 3:1 exception (the biggest is 13px). That put the whole
-     privacy paragraph, every settings caption, the stat labels, post dates and
-     the gauge labels below AA. #7d7f87 is the lightest-touch value that clears
-     it against the stricter of the two backdrops: 4.53:1 on panel, 4.95:1 on ink. */
+  /* Needs 4.5:1 for AA on both backdrops, since nothing using it is large enough
+     for the 3:1 exception (the biggest is 13px). It covers the privacy paragraph,
+     settings captions, stat labels, post dates and gauge labels. #7d7f87 is the
+     smallest change that clears it: 4.53:1 on panel, 4.95:1 on ink. The earlier
+     #6b6d75 measured 3.50:1 and 3.83:1. */
   --faint: #7d7f87;
 
-  /* Hairline for dividers, where 1.34:1 is fine — nothing depends on seeing it. */
+  /* Hairline for dividers, where 1.34:1 is fine because nothing depends on seeing it. */
   --line: #26282f;
   /* Borders that *are* the affordance: a text field is otherwise a flat
      rectangle ~1.1:1 off the page, which fails 1.4.11's 3:1 for identifying a
      control. 3.01:1 against --panel, the stricter of the two backdrops it sits on. */
   --control-line: #60636c;
-  /* Muted-but-legible foreground for the signed-out action buttons. Element
-     opacity was compositing them to 2.20:1, and those buttons are not disabled —
-     clicking one opens sign-in — so the inactive-component exception does not
-     apply. 4.62:1 on --panel. */
+  /* Muted-but-legible foreground for the signed-out action buttons, 4.62:1 on
+     --panel. Those buttons are not disabled (clicking one opens sign-in), so the
+     inactive-component exception does not apply. Element opacity composites them
+     to 2.20:1. */
   --muted: #82848b;
 
   /* Amber carries the excavation motif: age stamps and the depth rail only. */
@@ -90,13 +89,12 @@
 
 * { box-sizing: border-box; }
 
-/* Keyboard focus landing behind the sticky header — Shift+Tab back up a page
-   of finds, or into a card's action row right after the browser scrolls it
-   flush to the viewport top — was completely hidden underneath it, with
-   nothing marking that anything was focused at all. 72px roughly matches the
-   desktop header's height; the mobile override below tracks the pinned row's
-   actual live height via the same custom property the ResizeObserver in
-   app.ts already maintains for `header`'s own padding. */
+/* Keeps keyboard focus from landing hidden behind the sticky header, on
+   Shift+Tab back up a page of finds or into a card's action row right after the
+   browser scrolls it flush to the viewport top. 72px roughly matches the desktop
+   header's height; the mobile override below tracks the pinned row's live height
+   via the same custom property the ResizeObserver in app.ts maintains for
+   `header`'s own padding. */
 html { scroll-padding-top: 72px; }
 @media (max-width: 700px) {
   html { scroll-padding-top: calc(var(--pinned-row-height, 60px) + 12px); }
@@ -114,8 +112,8 @@ body {
 
 [hidden] { display: none !important; }
 
-/* Present to assistive tech, invisible on screen — for labels whose visual
-   equivalent is a placeholder or an adjacent icon, not absent entirely. */
+/* Present to assistive tech, invisible on screen, for labels whose visual
+   equivalent is a placeholder or an adjacent icon. */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -148,7 +146,7 @@ header {
 }
 
 /* Deliberately nowrap: the controls fit one row once the tagline steps aside,
-   and wrapping was what made the bar feel cramped. */
+   and wrapping makes the bar feel cramped. */
 .bar {
   max-width: 860px;
   margin: 0 auto;
@@ -184,8 +182,8 @@ h1 { margin: 0; line-height: 1; }
 
 /* The full four-bar mark, cropped to its artwork rather than padded inside a tile.
    The favicon keeps three thicker bars and its own margin, because at 16px four
-   7px bars smear together — but inline there is room for all four, and cropping
-   means the dot lands larger here than the simplified version managed.
+   7px bars smear together. Inline there is room for all four, and cropping makes
+   the dot larger here than in the simplified version.
    The bars keep their own colour so hover tints only the word, leaving the amber
    dot legible instead of dissolving into an all-amber mark. */
 /* Keyed to the ascender of the word beside it, not its cap height: "Altostrata"
@@ -239,9 +237,9 @@ h1 { margin: 0; line-height: 1; }
 
 /* Wrappers that split the header into a permanently-pinned piece (`.pinned-row`:
    wordmark + Dig) and one that scrolls away on mobile (`.controls-row-2`: age,
-   toggles, account chrome) — see the 700px query below. On wider viewports both
-   disappear from the box tree entirely, so their children join `.bar`'s own
-   flex row exactly as one line, same as before this split existed. */
+   toggles, account chrome); see the 700px query below. On wider viewports both
+   disappear from the box tree, so their children join `.bar`'s own flex row as
+   one line. */
 .pinned-row,
 .controls-row {
   display: contents;
@@ -266,13 +264,13 @@ label.field {
 
 /* Stacked rather than side by side: two rows of checkbox fit inside the height
    the bar already has, and the column is narrower than the two laid out in a
-   line — which is what let the labels stay spelled out. */
+   line, which leaves room for the labels to stay spelled out. */
 .toggles {
   display: flex;
   flex-direction: column;
   /* At `gap: 2px` the two labels' line boxes (12.5px font, 1.65 line-height)
-     sit 22.6px apart centre-to-centre — under the 24px minimum a 2.5.8 pointer
-     target needs, so their hit areas overlapped. 6px clears it. */
+     sit 22.6px apart centre-to-centre, under the 24px minimum a 2.5.8 pointer
+     target needs, so their hit areas overlap. 6px clears it. */
   gap: 6px;
 }
 
@@ -293,8 +291,8 @@ select, button, input[type="text"] {
   padding: 7px 10px;
 }
 
-/* One button shape everywhere. Pills came in with the card actions; leaving the
-   chrome and dialogs rectangular is what made them look unrefreshed. */
+/* One button shape everywhere: the chrome and dialogs use the same pills as the
+   card actions. */
 button { border-radius: 999px; }
 
 /* The browser default measures 4.30:1 on --ink and less on --panel. */
@@ -331,8 +329,8 @@ button.dig:active:not(:disabled) { transform: translateY(1px); }
 
 /* In the page flow, not floating: the header's Dig button is already
    `position: sticky` and never leaves the screen, so a second always-visible
-   copy just duplicated it. This one only appears where it's actually useful —
-   at the point the reader stopped scrolling. */
+   copy would only duplicate it. This one sits at the end of the page of finds,
+   where the reader stops scrolling. */
 button.dig.dig-end {
   display: flex;
   margin: 8px auto 0;
@@ -372,8 +370,8 @@ button.ghost:hover:not(:disabled) {
   font-size: 10px;
 }
 
-/* A second row inside `<header>`, below `.bar` — inherits the header's own
-   sticky positioning for free. Kept off the main row so digging one account
+/* A second row inside `<header>`, below `.bar`, so it inherits the header's own
+   sticky positioning. Kept off the main row so digging one account
    never competes with Dig/Index/Sign in for space on a narrower window. */
 .sub-bar {
   max-width: 860px;
@@ -389,9 +387,9 @@ button.ghost:hover:not(:disabled) {
 }
 
 /* `#results` is focusable only via script (`tabindex="-1"`; see the markup
-   comment), never by a real Tab press, so every focus it receives is `dig()`
-   or `showKeptPage()` moving focus there after a page loads — not a keyboard
-   navigation the ring exists to make visible. Screen readers still get the
+   comment), never by a Tab press, so every focus it receives is `dig()` or
+   `showKeptPage()` moving focus there after a page loads, and there is no
+   keyboard navigation for a ring to make visible. Screen readers still get the
    focus-moved announcement regardless of whether the ring paints. */
 #results:focus-visible { outline: none; }
 
@@ -409,9 +407,8 @@ button.ghost:hover:not(:disabled) {
 .track {
   flex: 1;
   height: 2px;
-  /* `--control-line`: the unfilled portion needs to actually be visible for the
-     bar to read as "some fraction of a whole" rather than just an amber
-     fragment floating with nothing to be a fraction of. */
+  /* `--control-line`: the unfilled portion has to be visible for the bar to read
+     as a fraction of a whole. */
   background: var(--control-line);
   border-radius: 2px;
   overflow: hidden;
@@ -424,10 +421,9 @@ button.ghost:hover:not(:disabled) {
   transition: width 0.3s ease;
 }
 
-/* Static fallback for reduced motion — the animated sweep lives in the
+/* Static fallback for reduced motion. The animated sweep lives in the
    `no-preference` query below, since this is the largest and longest-running
-   motion in the app (a full crawl runs for CLAUDE.md's ~12 minutes) and was
-   the one animation that had been left outside that guard entirely. */
+   motion in the app (a full crawl runs for ~12 minutes). */
 .track.indeterminate .fill { width: 30%; }
 
 .progress .label {
@@ -435,10 +431,9 @@ button.ghost:hover:not(:disabled) {
   font-size: 11.5px;
   color: var(--dim);
   /* Wraps rather than truncating: this is the crawl's only status feedback
-     (see the live region on `#progress-label`), and a fixed `ch`-based
-     max-width both cut messages mid-sentence and shrank further under a user's
-     text-spacing overrides, in a stretch of the app that already runs for
-     CLAUDE.md's ~12 minutes. */
+     (see the live region on `#progress-label`) over a run of ~12 minutes. A
+     fixed `ch`-based max-width cuts messages mid-sentence and shrinks further
+     under a user's text-spacing overrides. */
   overflow-wrap: anywhere;
   max-width: 46ch;
 }
@@ -459,8 +454,8 @@ main {
 }
 
 /* `dig()` clears this on every successful dig and only fills it in for a
-   message — most digs leave it empty, and the padding above still reserved a
-   full 80px of dead space even with nothing in it. */
+   message. Most digs leave it empty, and the padding above would still reserve
+   80px of dead space. */
 .note:empty { padding: 0; }
 
 .note strong { color: var(--text); font-weight: 500; }
@@ -529,14 +524,13 @@ main {
   position: relative;
   /* `--control-line`, not the decorative `--line`: this rail is what the "you
      are here" tick's position is read against, so 1.4.11's 3:1 for meaningful
-     graphics applies — at `--line` it measured 1.34:1 and was nearly invisible. */
+     graphics applies. `--line` measures 1.34:1 here and is nearly invisible. */
   border-left: 1px solid var(--control-line);
   margin-left: 8px;
 }
 
-/* Marks at real month/year boundaries (`gaugeNotches`), so the dot's height reads
-   against actual dates rather than just "somewhere on a line". The rail itself is
-   the `.gauge` element's own border-left. */
+/* Marks at month and year boundaries (`gaugeNotches`), so the dot's height reads
+   against dates. The rail itself is the `.gauge` element's own border-left. */
 .gauge .notch-year {
   position: absolute;
   left: 6px;
@@ -630,7 +624,7 @@ main {
 .byline a { color: var(--text); text-decoration: none; }
 .byline a:hover { text-decoration: underline; }
 
-/* Matches `.byline a` visually — this is a <button> (it performs an in-page
+/* Matches `.byline a` visually. This is a <button> (it performs an in-page
    filter, not navigation) but should read as part of the same byline text. */
 .byline button.handle {
   font: inherit;
@@ -666,11 +660,10 @@ main {
   margin-bottom: 14px;
 }
 
-/* Random selection is blind to content, so a labelled post otherwise appeared
-   unblurred and unwarned in the middle of an ordinary page. Blurred in place —
-   with the label's own name on the cover — rather than skipped outright, so
-   seeing it stays a choice made on this page (see the Index panel's Sensitive
-   content setting) instead of a mystery routed through Bluesky. */
+/* Random selection is blind to content, so without this a labelled post would
+   appear unblurred and unwarned in the middle of an ordinary page. Blurred in
+   place, with the label's own name on the cover, so the reader can choose to see
+   it here (see the Index panel's Sensitive content setting). */
 .veiled { position: relative; margin-bottom: 14px; }
 .veiled .media { margin-bottom: 0; }
 .veiled:not([data-revealed]) .media {
@@ -703,7 +696,7 @@ main {
 .veil-action { font-family: var(--sans); font-weight: 500; font-size: 14px; }
 
 .media.n1 { grid-template-columns: 1fr; }
-/* Fallback for the rare post with no aspect-ratio metadata at all — an inline
+/* Fallback for the rare post with no aspect-ratio metadata at all. An inline
    `style` from app.ts wins when there is one. */
 .media.n1 figure:not([style]) { aspect-ratio: 4 / 5; }
 .media.n2, .media.n3, .media.n4 { grid-template-columns: 1fr 1fr; }
@@ -802,8 +795,8 @@ main {
 }
 
 /* Without an explicit size, an inline SVG with only a viewBox defaults to
-   width/height:100% — which resolves to nothing as a flex item, so the icon
-   rendered at 0×0 and the button silently showed just its text. */
+   width/height:100%, which resolves to nothing as a flex item, so the icon
+   renders at 0×0 and the button shows just its text. */
 .grab svg { width: 14px; height: 14px; flex: none; }
 
 figure:hover .grab, .grab:focus-visible { opacity: 1; }
@@ -906,15 +899,14 @@ figure:hover .grab, .grab:focus-visible { opacity: 1; }
   background: color-mix(in srgb, var(--amber) 12%, transparent);
 }
 
-/* Icons stay visible while signed out — muted rather than hidden, since the
+/* Icons stay visible while signed out, muted rather than hidden, since the
    click still opens the sign-in dialog. The per-kind hover colours would
    otherwise suggest the tap will like/repost/save immediately.
    `color`, not `opacity`: these buttons are never `disabled` (the click still
    works), so the 1.4.3 exception for inactive components doesn't apply, and
-   opacity composited against --ink to 2.20:1 — a real contrast failure on the
-   default state for every signed-out visitor. --muted holds 4.62:1 on --panel
-   at full opacity, and the border stays at its normal strength instead of
-   fading to near-invisible. */
+   opacity composites against --ink to 2.20:1, a contrast failure on the default
+   state for every signed-out visitor. --muted holds 4.62:1 on --panel at full
+   opacity, and the border stays at its normal strength. */
 .act[data-signed-out="1"] { color: var(--muted); }
 .act[data-signed-out="1"] .count { color: var(--muted); }
 .act[data-signed-out="1"]:hover:not(:disabled) {
@@ -956,7 +948,7 @@ dialog.lightbox {
 dialog.lightbox[open] { display: grid; }
 dialog.lightbox::backdrop { background: rgb(4 4 5 / 0.93); }
 
-/* Contain, never cover: the whole point is seeing what the grid crops off. */
+/* Contain, never cover: the viewer exists to show what the grid crops off. */
 dialog.lightbox img {
   max-width: 92vw;
   max-height: calc(100dvh - 96px);
@@ -1036,7 +1028,7 @@ dialog {
   border-radius: 10px;
   max-width: 520px;
   width: calc(100% - 40px);
-  /* Explicit rather than relying on the UA default: the Index panel now
+  /* Explicit rather than relying on the UA default: the Index panel
      routinely runs taller than the viewport (account picker, kept posts),
      and `.sheet-head`'s `position: sticky` needs this element to be the
      scrolling ancestor for that to have any effect. */
@@ -1057,7 +1049,7 @@ dialog::backdrop { background: rgb(4 4 5 / 0.76); }
 }
 
 /* Sticky within the dialog's own scroll container (see `dialog`'s
-   `overflow-y`) — the title and close button stay reachable no matter how
+   `overflow-y`), so the title and close button stay reachable no matter how
    far down the panel has been scrolled. Solid background so content
    scrolling underneath doesn't show through the gap `.sheet`'s padding
    would otherwise leave around it. */
@@ -1083,8 +1075,8 @@ dialog::backdrop { background: rgb(4 4 5 / 0.76); }
 
 /* Thematic break for a group that carries no heading. `.sheet-sub`'s own
    border-top already separates the headed sections, but export/import has no
-   heading to hang one on — so without this its two buttons sat flush against
-   the kept-posts button above and the three read as one unrelated row. */
+   heading to hang one on. Without this its two buttons sit flush against the
+   kept-posts button above and the three read as one row. */
 .sheet-rule {
   height: 0;
   border: 0;
@@ -1129,7 +1121,7 @@ dialog::backdrop { background: rgb(4 4 5 / 0.76); }
 /* Recessed, so a field is distinguishable from the sheet it sits on. */
 dialog input[type="text"] { background: var(--ink); }
 
-/* How far back the dig has reached — the number the whole app is about. */
+/* How far back the dig has reached: the number the whole app is about. */
 .sheet dd.hi { color: var(--amber); }
 
 .sheet .caption {
@@ -1184,8 +1176,8 @@ button.author-row:hover { background: var(--raised); }
 button.author-row:hover .author-meta { color: var(--dim); }
 
 /* Stands in for the normal controls row while browsing the kept list or an
-   account's likes — same width and position as the pages of finds it replaces,
-   since both render through the exact same `cardHtml()` as a normal dig. */
+   account's likes. Same width and position as the pages of finds it replaces,
+   since both render through the same `cardHtml()` as a normal dig. */
 .kept-banner,
 .likes-banner {
   display: flex;
@@ -1240,9 +1232,9 @@ button.author-row:hover .author-meta { color: var(--dim); }
      stays put permanently; `.controls-row-2` (age, toggles, account chrome) is
      no longer inside anything sticky/fixed, so it scrolls away like ordinary
      page content. `header`'s own padding-top reserves exactly as much space as
-     `.pinned-row` actually renders at — kept in sync by a ResizeObserver in
-     app.ts, since that height changes when the filter chip wraps it to two
-     lines — so nothing ever renders underneath the fixed bar. */
+     `.pinned-row` renders at, so nothing ever renders underneath the fixed bar.
+     A ResizeObserver in app.ts keeps the two in sync, since that height changes
+     when the filter chip wraps it to two lines. */
   header {
     position: static;
     background: none;
@@ -1274,12 +1266,11 @@ button.author-row:hover .author-meta { color: var(--dim); }
     flex-basis: 100%;
     justify-content: space-between;
     gap: 10px;
-    /* Was `nowrap`: combined with `.toggles`/`.secondary`'s `flex: none` and the
-       toggle labels' inherited `white-space: nowrap`, this row's min-content
-       and max-content width were identical — it could not shrink at all, so it
-       overflowed the viewport by ~25px at 320px CSS width regardless of how
-       narrow the screen got. Wrapping to a second line at that point keeps
-       everything reachable without 2D scrolling. */
+    /* Not `nowrap`: combined with `.toggles`/`.secondary`'s `flex: none` and the
+       toggle labels' inherited `white-space: nowrap`, that makes this row's
+       min-content and max-content width identical, so it cannot shrink and
+       overflows the viewport by ~25px at 320px CSS width. Wrapping to a second
+       line keeps everything reachable without 2D scrolling. */
     flex-wrap: wrap;
     padding: 10px 16px 12px;
   }
@@ -1337,10 +1328,10 @@ button.author-row:hover .author-meta { color: var(--dim); }
 
 <header>
   <div class="bar">
-    <!-- Stays pinned on its own on mobile (see the 700px query) — `.controls-row-2`
-         sits outside it specifically so it can scroll away independently. -->
+    <!-- Stays pinned on its own on mobile (see the 700px query). `.controls-row-2`
+         sits outside it so it can scroll away independently. -->
     <div class="pinned-row" id="pinned-row">
-      <h1><button class="wordmark" id="to-top" aria-label="Altostrata — back to top" title="Back to top"><svg class="mark" viewBox="0 0 63.5 52" aria-hidden="true"><rect x="0" y="0" width="62" height="7" rx="3.5" fill="#f7f7f8" opacity=".95"/><rect x="0" y="15" width="48" height="7" rx="3.5" fill="#f7f7f8" opacity=".58"/><rect x="0" y="30" width="62" height="7" rx="3.5" fill="#f7f7f8" opacity=".34"/><rect x="0" y="45" width="40" height="7" rx="3.5" fill="#f7f7f8" opacity=".2"/><circle cx="55" cy="33.5" r="8.5" fill="#ffb224"/></svg><span class="word">Altostrata<span>.</span></span></button></h1>
+      <h1><button class="wordmark" id="to-top" aria-label="Altostrata, back to top" title="Back to top"><svg class="mark" viewBox="0 0 63.5 52" aria-hidden="true"><rect x="0" y="0" width="62" height="7" rx="3.5" fill="#f7f7f8" opacity=".95"/><rect x="0" y="15" width="48" height="7" rx="3.5" fill="#f7f7f8" opacity=".58"/><rect x="0" y="30" width="62" height="7" rx="3.5" fill="#f7f7f8" opacity=".34"/><rect x="0" y="45" width="40" height="7" rx="3.5" fill="#f7f7f8" opacity=".2"/><circle cx="55" cy="33.5" r="8.5" fill="#ffb224"/></svg><span class="word">Altostrata<span>.</span></span></button></h1>
       <div class="tagline" id="tagline">Media posts from your follows, dug up at random</div>
       <div class="controls-row controls-row-1" id="controls-row-1" hidden>
         <button class="dig" id="dig" aria-label="Dig">Dig</button>
@@ -1350,11 +1341,10 @@ button.author-row:hover .author-meta { color: var(--dim); }
       <label class="field" title="Older than">
         <span class="field-label">Older than</span>
         <!-- The visible label is `.field-label`, hidden on narrow viewports (see
-             the 700px query) — without this, the select's accessible name goes
+             the 700px query). Without this, the select's accessible name goes
              empty there, since a hidden native <label> contributes nothing. -->
-        <!-- CLAUDE.md's own stated purpose is surfacing 2022 artwork — a floor
-             that couldn't express anything past "2 years" couldn't reach the
-             app's own headline case. -->
+        <!-- 3 and 5 years are here because the app exists to surface 2022 artwork,
+             which a 2-year floor cannot reach. -->
         <select id="age" aria-label="Older than">
           <option value="0">now</option>
           <option value="30">1 month</option>
@@ -1395,10 +1385,9 @@ button.author-row:hover .author-meta { color: var(--dim); }
         </button>
         <span class="who" id="who" hidden>
           <span id="who-handle"></span>
-          <!-- A distinct glyph from Sign in, not just a hidden-vs-shown pair of
-               otherwise-identical person icons: on mobile only one is ever on
-               screen, but the two were visually indistinguishable if both were
-               briefly visible, and semantically they mean opposite things. -->
+          <!-- A distinct glyph from Sign in, because the two mean opposite things
+               and would be indistinguishable on mobile, where the text labels are
+               hidden. -->
           <button class="ghost icon-btn" id="signout" aria-label="Sign out" title="Sign out">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1411,11 +1400,9 @@ button.author-row:hover .author-meta { color: var(--dim); }
       </div>
     </div>
   </div>
-  <!-- Its own row rather than squeezed into `.bar` alongside Dig — that
-       crowded the one row every other header control lives on, and on a
-       narrower window pushed Index/Sign in off screen entirely. Living inside
-       `<header>` means it inherits the header's own sticky positioning for
-       free, with nothing extra to keep in sync. -->
+  <!-- Its own row, because sharing `.bar` with Dig pushes Index/Sign in off screen
+       on a narrower window. Living inside `<header>` means it inherits the header's
+       own sticky positioning, with nothing extra to keep in sync. -->
   <div class="sub-bar digging-as" id="digging-as" hidden>
     <span>Digging <strong id="digging-handle"></strong></span>
     <!-- Reading someone else's likes needs no account: `app.bsky.feed.like` is a
@@ -1439,22 +1426,22 @@ button.author-row:hover .author-meta { color: var(--dim); }
     <div class="eyebrow">Nothing indexed yet</div>
     <h2>Which account&rsquo;s follows should we dig through?</h2>
     <p>
-      Altostrata reads the public posting history of everyone you follow and picks out
-      media posts you have never liked or reposted &mdash; then shows them at random,
-      from any point in time.
+      Altostrata reads the public posting history of everyone you follow, picks out
+      media posts you have never liked or reposted, and shows them at random, from
+      any point in time.
     </p>
     <p class="fine">
       First artwork appears in about two minutes; a full crawl of a large follow list
       can take twelve or more and keeps going in the background while you browse.
-      Progress is saved continuously, so closing this tab only loses the page in flight
-      &mdash; reopening it picks up right where the crawl left off.
+      Progress is saved continuously, so closing this tab only loses the page in
+      flight. Reopening it picks up where the crawl left off.
     </p>
     <form id="setup-form">
       <label class="visually-hidden" for="handle">Your Bluesky handle</label>
       <!-- `autocomplete="username"`, not "off": this collects the same data as
            `#auth-handle` below, which already uses it. `username` is a
-           recognised 1.3.5 input purpose, so `off` was actively defeating
-           autofill for a field where it would help. -->
+           recognised 1.3.5 input purpose, and `off` would defeat autofill for a
+           field where it helps. -->
       <input type="text" id="handle" placeholder="you.bsky.social" autocomplete="username"
              spellcheck="false" aria-describedby="setup-error">
       <button class="dig" type="submit" id="start">Start digging</button>
@@ -1467,22 +1454,21 @@ button.author-row:hover .author-meta { color: var(--dim); }
       each account. See the <a href="./policies.html#privacy">privacy policy</a>.
     </p>
     <p class="fine">
-      Not ready to commit? <button class="ghost" id="try-demo" type="button">Try it with @bsky.app</button>
-      &mdash; a short follow list, so finds appear quickly &mdash; or
+      <button class="ghost" id="try-demo" type="button">Try it with @bsky.app</button>,
+      a short follow list where finds appear quickly, or
       <button class="ghost" id="import-first" type="button">import an index</button> you already exported.
     </p>
   </section>
 
-  <!-- Shown instead of the normal dig controls while browsing the kept list —
-       full-page, using the exact same card markup as a page of finds, rather
-       than a cramped scroll box wedged inside the Index dialog. -->
+  <!-- Shown instead of the normal dig controls while browsing the kept list, which
+       is full-page and uses the same card markup as a page of finds. -->
   <div class="kept-banner" id="kept-banner" hidden>
     <span>Viewing <strong id="kept-banner-count"></strong> kept post<span id="kept-banner-plural">s</span></span>
     <button class="ghost" id="exit-kept">Back to digging</button>
   </div>
 
   <!-- Same idea for the likes of whichever account is being dug: a full page of
-       the ordinary cards, not a second cramped list inside a dialog. -->
+       the ordinary cards. -->
   <div class="likes-banner" id="likes-banner" hidden>
     <span>Liked by <strong id="likes-banner-handle"></strong><span id="likes-banner-count"></span></span>
     <span class="banner-actions">
@@ -1492,9 +1478,7 @@ button.author-row:hover .author-meta { color: var(--dim); }
   </div>
 
   <!-- tabindex="-1": focusable by script only, so a dig can move focus here
-       (see `dig()` in app.ts) without adding a stop to Tab order. Every dig
-       replaces this element's entire contents, which used to drop keyboard
-       focus to <body> with no way to tell a new page had loaded. -->
+       (see `dig()` in app.ts) without adding a stop to Tab order. -->
   <div id="results" tabindex="-1"></div>
   <div class="note" id="note" role="status" aria-live="polite" aria-atomic="true"></div>
   <button class="dig dig-end" id="dig-bottom" hidden aria-label="Dig" title="Dig">Dig</button>
@@ -1515,10 +1499,8 @@ button.author-row:hover .author-meta { color: var(--dim); }
 
 <dialog id="settings" aria-labelledby="settings-title">
   <div class="sheet">
-    <!-- Sticky, not just top-of-content: the panel grew past a single
-         screenful once the account picker and kept-post list joined it, and a
-         close control that only existed after scrolling all the way down was
-         no longer a reasonable way to close it. -->
+    <!-- Sticky, because the panel is longer than a single screenful and the close
+         control has to stay in reach while it scrolls. -->
     <div class="sheet-head">
       <h2 id="settings-title" tabindex="-1">Index</h2>
       <button class="ghost icon-btn sheet-close" id="close-settings" aria-label="Close">
@@ -1597,7 +1579,7 @@ button.author-row:hover .author-meta { color: var(--dim); }
     <h2 id="auth-title">Sign in to Bluesky</h2>
     <p class="caption">
       Liking, reposting and bookmarking need your permission. Altostrata sends you to
-      Bluesky to approve it &mdash; <b>your password is never typed into this page</b>,
+      Bluesky to approve it. <b>Your password is never typed into this page</b>,
       and the access it gets can be revoked from your Bluesky settings at any time.
       It asks only for those actions, and to read posts and your bookmarks so it knows
       what you have already acted on. Reading and downloading work without signing in. See the <a href="./policies.html#privacy">privacy policy</a>.
