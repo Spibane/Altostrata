@@ -124,13 +124,11 @@ async function pool<T>(
 interface AuthorCrawlResult {
   inserted: number;
   /**
-   * True only when the very first request for this account failed — a later
-   * page failing after some pages already succeeded is just an early stop, not
-   * a broken account, and retries normally on the next crawl. A permanent
-   * failure (suspended, deleted, blocked) previously vanished into
-   * `console.warn`, with `complete` left at 0 and every future crawl silently
-   * re-attempting and re-failing the same accounts forever, while the UI's
-   * "Fully indexed" count never resolved and never said why.
+   * True only when the very first request for this account failed. A later page
+   * failing after some pages already succeeded is just an early stop, and retries
+   * normally on the next crawl. A permanent failure (suspended, deleted, blocked)
+   * leaves `complete` at 0, so every future crawl re-attempts the account and the
+   * UI's "Fully indexed" count never resolves. Counting these lets the UI say why.
    */
   failed: boolean;
 }
@@ -332,7 +330,7 @@ export async function crawl(handle: string, options: CrawlOptions): Promise<Craw
     report(
       "done",
       failedAccounts > 0
-        ? `${postsAdded} posts added — ${failedAccounts} account${failedAccounts === 1 ? "" : "s"} could not be read`
+        ? `${postsAdded} posts added, but ${failedAccounts} account${failedAccounts === 1 ? "" : "s"} could not be read`
         : `${postsAdded} posts added`,
       1,
     );

@@ -59,32 +59,31 @@
 ### v2.8.0 - 2026-07-29
 
 - **A local "kept" shelf.** Every find gets a star, alongside like/repost/
-  bookmark, that holds it on this device and stops it from ever resurfacing —
-  no sign-in required, so a signed-out visitor finally has a way to hang onto
-  something instead of losing it the moment it scrolls past. Backed by a new
-  `kept` IndexedDB store; wiped by "Start over" like everything else
+  bookmark, that holds it on this device and stops it from ever resurfacing.
+  No sign-in is required, so a signed-out visitor can hang onto something too.
+  Backed by a new `kept` IndexedDB store; wiped by "Start over" like everything
+  else
 - **An account picker in the Index panel.** Search any followed account by
   handle to dig only its posts, without waiting to stumble onto it first.
   Shows each account's post count and indexed date range. The chosen filter
   now survives a reload instead of silently reverting to global digging
-- **Kept posts get a full page**, not a cramped box wedged into the Index
-  dialog — same header, same cards, same gauge, reached via "View kept posts"
-  and left via "Back to digging" or just digging again
+- **Kept posts get a full page** with the same header, cards and gauge as a dig,
+  reached via "View kept posts" and left via "Back to digging" or just digging
+  again
 - **Digging one account moved to its own sticky sub-header row** instead of
   sharing the main bar with Dig/Older than/Index/Sign in, which it could push
   off screen on a narrower window
 - **The Index panel's close button is now sticky**, reachable without
   scrolling past everything the panel has grown to hold; clicking outside the
   panel also closes it now
-- Removed the distracting default focus ring that appeared around the page of
-  finds and the Index panel's title on every load — both are focused by
-  script for screen readers' benefit, never reachable by an actual Tab press,
-  so the ring had nothing to make visible
+- Removed the default focus ring that appeared around the page of finds and the
+  Index panel's title on every load. Both are focused by script for screen
+  readers' benefit and are never reachable by a Tab press
 
 ### v2.7.0 - 2026-07-29
 
-A full sweep across bugs, WCAG 2.2 AA accessibility, usability and security,
-each landed as its own commit.
+Fixes for bugs, WCAG 2.2 AA accessibility, usability and security, each landed
+as its own commit.
 
 **Bugs and correctness**
 
@@ -138,7 +137,7 @@ each landed as its own commit.
 - Gave the depth gauge a real text alternative (`role="img"` + one composed
   label) in place of a `title` on a plain div; gave each card a heading and an
   accessible name; replaced the invented alt text "Untitled image" with an
-  honest empty string plus a directly-named zoom link
+  empty string plus a directly-named zoom link
 - Converted the clickable handle from an `a href="#"` to a real `<button>`
 - Fixed the crawl's sweep animation and both scroll-to-top calls ignoring
   `prefers-reduced-motion`
@@ -165,8 +164,8 @@ each landed as its own commit.
   Start Over's confirm for the same erasure
 - Single-image posts now reserve their aspect ratio, fixing the layout shift
   every dig caused as images decoded
-- Added 3 and 5 year options to the age floor — CLAUDE.md's own stated purpose
-  is surfacing 2022 artwork, which the filter couldn't previously reach
+- Added 3 and 5 year options to the age floor. The app exists to surface 2022
+  artwork, which the filter couldn't previously reach
 - The Index panel now shows eviction-protection status and storage quota
   alongside usage
 - Replies and quote posts get a small badge instead of rendering identically
@@ -265,9 +264,9 @@ CSP already blocks a slip from executing; everything below is defense in depth)
   means the same thing the interface does — layers of history, and one find
 - Used it as the favicon, as an inline SVG data URI, so there is no binary to
   fetch and nothing that can fall out of sync with the page
-- Added a 180px `apple-touch-icon.png`, because iOS ignores SVG there. This is
-  worth more than decoration: an installed site gets far gentler storage eviction
-  than a bookmarked one, and rebuilding a 116,000-post index is expensive
+- Added a 180px `apple-touch-icon.png`, because iOS ignores SVG there. An
+  installed site gets far gentler storage eviction than a bookmarked one, and
+  rebuilding a 116,000-post index is expensive
 - Added `npm run icon` and `tools/make-icon.mjs`, which paints the mark pixel by
   pixel and writes the PNG chunks directly, so the icon is reproducible without an
   image library

@@ -1,7 +1,7 @@
 # Dependencies
 node_modules/
 
-# Index and database (contains your full like history — never commit)
+# Index and database (contains your full like history; never commit)
 data/
 *.db
 *.db-shm
@@ -9,7 +9,7 @@ data/
 *.sqlite
 *.sqlite3
 
-# Environment — .env.example is the tracked template
+# Environment (.env.example is the tracked template)
 .env
 .env.local
 .env.*.local
